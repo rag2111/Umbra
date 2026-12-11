@@ -73,9 +73,9 @@ python -m umbra_emulator dry-run --seed 42
 python -m umbra_emulator convert my-prompts.csv datasets/mine/cases.jsonl
 
 # .NET
-dotnet run --project emulator/dotnet/src/Umbra.Emulator.Cli -- run --endpoint https://apim-contoso.azure-api.net/umbra/openai --concurrency 8
-dotnet run --project emulator/dotnet/src/Umbra.Emulator.Cli -- dry-run --seed 42
-dotnet run --project emulator/dotnet/src/Umbra.Emulator.Cli -- convert my-prompts.csv datasets/mine/cases.jsonl</code></pre></div>
+dotnet run --project emulator/dotnet/src/Umbra.Emulator -- run --endpoint https://apim-contoso.azure-api.net/umbra/openai --concurrency 8
+dotnet run --project emulator/dotnet/src/Umbra.Emulator -- dry-run --seed 42
+dotnet run --project emulator/dotnet/src/Umbra.Emulator -- convert my-prompts.csv datasets/mine/cases.jsonl</code></pre></div>
           <p>The Python and .NET emulators share flags and behaviour; dry-run output is byte-identical between them for the same config, dataset, seed and repeat.</p>
         </section>
 
