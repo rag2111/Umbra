@@ -1,0 +1,36 @@
+					<!-- UMBRA apim-fanout: shadow copy -> __CANDIDATE_ID__ (__PROVIDER_TYPE__) -->
+					<send-one-way-request mode="new" timeout="__TIMEOUT__">
+						<set-url>{{umbra-gateway-url}}/__CANDIDATES_PATH__/__CANDIDATE_ID__/chat/completions</set-url>
+						<set-method>POST</set-method>
+						<set-header name="Content-Type" exists-action="override">
+							<value>application/json</value>
+						</set-header>
+						<set-header name="api-key" exists-action="override">
+							<value>{{umbra-shadow-subscription-key}}</value>
+						</set-header>
+						<set-header name="x-umbra-kind" exists-action="override">
+							<value>candidate</value>
+						</set-header>
+						<set-header name="x-umbra-correlation-id" exists-action="override">
+							<value>@(context.Variables.GetValueOrDefault<string>("umbraCorrelationId"))</value>
+						</set-header>
+						<set-header name="x-umbra-case-id" exists-action="override">
+							<value>@(context.Variables.GetValueOrDefault<string>("umbraCaseId", ""))</value>
+						</set-header>
+						<set-header name="x-umbra-candidate-id" exists-action="override">
+							<value>__CANDIDATE_ID__</value>
+						</set-header>
+						<set-header name="x-umbra-provider-type" exists-action="override">
+							<value>__PROVIDER_TYPE__</value>
+						</set-header>
+						<set-body>@{
+							var b = JObject.Parse(context.Variables.GetValueOrDefault<string>("umbraShadowBody"));
+							b["model"] = "__MODEL__";
+							var extra = JObject.Parse(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String("__OVERRIDES_B64__")));
+							foreach (var p in extra.Properties()) { b[p.Name] = p.Value; }
+							int floor = __MIN_MAX_TOKENS__;
+							var mt = (int?)b["max_tokens"];
+							if (floor > 0 && (mt == null || floor > mt.Value)) { b["max_tokens"] = floor; }
+							return b.ToString(Newtonsoft.Json.Formatting.None);
+						}</set-body>
+					</send-one-way-request>

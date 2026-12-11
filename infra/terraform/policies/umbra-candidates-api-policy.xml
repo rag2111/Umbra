@@ -1,0 +1,40 @@
+<!--
+  umbra-candidates API policy (only used when apim.shadow.mode = apim-fanout).
+  Receives the fire-and-forget shadow copies sent by umbra-shadow-capture, routes them to the candidate
+  backend "umbra-cand-<candidate-id>" and logs the answer (send-one-way-request cannot capture responses,
+  hence this self-call - same design as the reference repository).
+  Auth per candidate: Foundry -> APIM managed identity; Fireworks / Baseten / self-hosted -> Key Vault backed
+  named value umbra-cand-<id>-key injected in the header configured for the candidate (__AUTH_CHOOSE__).
+-->
+<policies>
+	<inbound>
+		<base />
+		<set-variable name="umbraKind" value="candidate" />
+		<set-variable name="umbraShadow" value="@(false)" />
+		<set-variable name="umbraCorrelationId" value="@(context.Request.Headers.GetValueOrDefault("x-umbra-correlation-id", context.RequestId.ToString()))" />
+		<set-variable name="umbraCaseId" value="@(context.Request.Headers.GetValueOrDefault("x-umbra-case-id", ""))" />
+		<set-variable name="umbraIsStream" value="@(false)" />
+		<set-variable name="umbraCandidateId" value="@(context.Request.MatchedParameters.GetValueOrDefault("candidate-id", ""))" />
+		<set-variable name="umbraModel" value="@{
+			try { return (string)context.Request.Body.As<JObject>(preserveContent: true)["model"] ?? "unknown"; } catch { return "unknown"; }
+		}" />
+		<set-header name="api-key" exists-action="delete" />
+		<choose>
+__AUTH_CHOOSE__
+		</choose>
+		<set-backend-service backend-id="@("umbra-cand-" + context.Variables.GetValueOrDefault<string>("umbraCandidateId", ""))" />
+		<rewrite-uri template="/chat/completions" copy-unmatched-params="false" />
+		<set-variable name="umbraBackendStartTicks" value="@(DateTime.UtcNow.Ticks)" />
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+		<include-fragment fragment-id="umbra-capture-log" />
+	</outbound>
+	<on-error>
+		<base />
+		<include-fragment fragment-id="umbra-capture-error" />
+	</on-error>
+</policies>

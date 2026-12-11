@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.dev/schema/capture.json",
+  "title": "UMBRA capture record (umbra-capture/v1, also accepts umbra-request/v1)",
+  "description": "One JSON object per model call (JSONL). role=production records carry the request body; candidate records reference it by correlation_id.",
+  "type": "object",
+  "required": [
+    "schema",
+    "role",
+    "correlation_id",
+    "model_id",
+    "status"
+  ],
+  "properties": {
+    "schema": {
+      "enum": [
+        "umbra-capture/v1",
+        "umbra-request/v1"
+      ]
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "production",
+        "candidate"
+      ]
+    },
+    "correlation_id": {
+      "type": "string",
+      "description": "Production request id; joins production and candidate calls"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "case_id": {
+      "type": "string",
+      "description": "Dataset case id (header x-umbra-case-id), empty for organic traffic"
+    },
+    "repetition": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "model_id": {
+      "type": "string",
+      "description": "'production' or the candidate id from umbra.config.yaml"
+    },
+    "model": {
+      "type": "string"
+    },
+    "provider_type": {
+      "enum": [
+        "foundry",
+        "fireworks",
+        "baseten",
+        "selfhosted",
+        "external",
+        "mock"
+      ]
+    },
+    "status": {
+      "type": "integer",
+      "description": "HTTP status; 0 = timeout / transport error"
+    },
+    "stream": {
+      "type": "boolean"
+    },
+    "latency": {
+      "type": "object",
+      "properties": {
+        "total_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ttft_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gateway_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "usage": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "prompt_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "completion_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "prompt_tokens_details": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "completion_tokens_details": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "request": {
+      "type": [
+        "object",
+        "string",
+        "null"
+      ],
+      "description": "Provider-neutral chat-completions body (object or JSON string)"
+    },
+    "request_truncated": {
+      "type": "boolean"
+    },
+    "response": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "content": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool_calls": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "finish_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attempts": {
+      "type": "integer"
+    }
+  }
+}

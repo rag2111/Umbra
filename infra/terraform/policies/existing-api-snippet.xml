@@ -1,0 +1,25 @@
+<!--
+  Add UMBRA to an EXISTING LLM API in your APIM (apim.mode = existing and you do not want to use the separate
+  UMBRA API path). Terraform has already created the fragments, logger and named values; add these lines to
+  the API policy. Put umbra-shadow-capture BEFORE any policy that rewrites the body, and the latency timer at
+  the END of inbound (APIM allows a single policy in <backend>, so never put the timer there).
+-->
+<policies>
+	<inbound>
+		<base />
+		<include-fragment fragment-id="umbra-shadow-capture" />
+		<!-- ... your existing authentication / backend policies ... -->
+		<set-variable name="umbraBackendStartTicks" value="@(DateTime.UtcNow.Ticks)" />
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+		<include-fragment fragment-id="umbra-capture-log" />
+	</outbound>
+	<on-error>
+		<base />
+		<include-fragment fragment-id="umbra-capture-error" />
+	</on-error>
+</policies>
