@@ -1,0 +1,33 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+infra/terraform/terraform.tfvars
+infra/terraform/backend.tf
+# UMBRA local state, secrets and run output
+.umbra/
+.env
+reports/
+results/*
+!results/.gitkeep
+captures/
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+local.settings.json
