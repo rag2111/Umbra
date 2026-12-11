@@ -1,0 +1,27 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Umbra.Emulator", "src\Umbra.Emulator\Umbra.Emulator.csproj", "{6B1E2C3A-4D5F-4A7B-9C1D-2E3F4A5B6C71}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Umbra.Emulator.Tests", "tests\Umbra.Emulator.Tests\Umbra.Emulator.Tests.csproj", "{8D2F3E4B-5A6C-4B8D-A1E2-3F4A5B6C7D82}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6B1E2C3A-4D5F-4A7B-9C1D-2E3F4A5B6C71}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1E2C3A-4D5F-4A7B-9C1D-2E3F4A5B6C71}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1E2C3A-4D5F-4A7B-9C1D-2E3F4A5B6C71}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1E2C3A-4D5F-4A7B-9C1D-2E3F4A5B6C71}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8D2F3E4B-5A6C-4B8D-A1E2-3F4A5B6C7D82}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8D2F3E4B-5A6C-4B8D-A1E2-3F4A5B6C7D82}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8D2F3E4B-5A6C-4B8D-A1E2-3F4A5B6C7D82}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8D2F3E4B-5A6C-4B8D-A1E2-3F4A5B6C7D82}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
