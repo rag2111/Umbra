@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuration · UMBRA</title>
+  <meta name="description" content="Reference for every field of config/umbra.config.yaml — umbra, production, apim, candidates, judge, capture, dispatcher and evaluation — with types, defaults, required flags, a full example and JSON-schema validation.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="Configuration · UMBRA">
+  <meta property="og:description" content="Reference for every field of config/umbra.config.yaml — umbra, production, apim, candidates, judge, capture, dispatcher and evaluation — with types, defaults, required flags, a full example and JSON-schema validation.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="getting-started.html">Get started</a></li>
+        <li><a href="configuration.html" aria-current="page">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html">Providers</a></li>
+        <li><a href="evaluator.html">Evaluator</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-hero">
+      <canvas class="particles" data-density="0.55" aria-hidden="true"></canvas>
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li><li aria-current="page">Configuration</li></ol></nav>
+        <span class="eyebrow">Reference</span>
+        <h1>Configuration</h1>
+        <p class="lede">One YAML file — <code>config/umbra.config.yaml</code> — drives Terraform, the Bash / PowerShell scripts, the Shadow Dispatcher, both evaluators and both emulators. Every field is documented below.</p>
+      </div>
+    </div>
+    <div class="container doc-layout">
+      <article class="doc-content">
+<section aria-labelledby="overview">
+          <h2 id="overview">Overview</h2>
+          <p>Start from <code>config/umbra.config.example.yaml</code> (fully commented) and save it as <code>config/umbra.config.yaml</code>. The file is validated against <code>config/umbra.schema.json</code> (JSON Schema 2020-12, <code>additionalProperties: false</code> everywhere — typos are errors, not silently ignored).</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Section</th><th scope="col">Required</th><th scope="col">Purpose</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><a href="#umbra"><code>umbra</code></a></th><td class="req"><span class="req-yes">Required</span></td><td>Environment, region, resource group, naming and tags for resources UMBRA creates.</td></tr>
+                <tr><th scope="row"><a href="#production"><code>production</code></a></th><td class="req"><span class="req-yes">Required</span></td><td>The model your users get answers from (looked up, never modified) and its price.</td></tr>
+                <tr><th scope="row"><a href="#apim"><code>apim</code></a></th><td class="req"><span class="req-yes">Required</span></td><td>New or existing API Management, the UMBRA API path, and shadow capture settings.</td></tr>
+                <tr><th scope="row"><a href="#candidates"><code>candidates</code></a></th><td class="req"><span class="req-yes">Required</span></td><td>One or more models to shadow-test (Foundry, Fireworks, Baseten, self-hosted).</td></tr>
+                <tr><th scope="row"><a href="#judge"><code>judge</code></a></th><td class="req"><span class="req-yes">Required</span></td><td>LLM-as-judge used by the evaluators, and the rubric file.</td></tr>
+                <tr><th scope="row"><a href="#capture"><code>capture</code></a></th><td class="req"><span class="req-yes">Required</span></td><td>Capture transport, retention and results store.</td></tr>
+                <tr><th scope="row"><a href="#dispatcher"><code>dispatcher</code></a></th><td class="req"><span class="req-no">Optional</span></td><td>Hosting and defaults of the Shadow Dispatcher.</td></tr>
+                <tr><th scope="row"><a href="#evaluation"><code>evaluation</code></a></th><td class="req"><span class="req-no">Optional</span></td><td>Evaluator defaults (CLI flags override them).</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout">
+            <span class="callout-title">YAML subset</span>
+            <p>The Bash and PowerShell scripts parse YAML natively (no Python, no <code>yq</code>). Stick to block mappings, block lists (<code>- id: x</code>), flow maps (<code>{ a: 1, b: 2 }</code>) and flow lists (<code>[a, b]</code>). Anchors, aliases and multi-line scalars are <strong>not</strong> supported by the scripts.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="umbra">
+          <h2 id="umbra"><code>umbra</code></h2>
+<div class="table-wrap"><table><caption><code>umbra</code> — environment and naming</caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>environment</code></th><td>string</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Free text used in resource names and tags (<code>dev</code>, <code>test</code>, <code>prod</code>…). Pattern <code>^[a-z0-9-]{1,12}$</code>.</td></tr><tr><th scope="row"><code>location</code></th><td>string</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Azure region for every resource UMBRA creates (e.g. <code>swedencentral</code>). Candidates and production may live elsewhere.</td></tr><tr><th scope="row"><code>resource_group</code></th><td>object</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Resource group for UMBRA's own resources.</td></tr><tr><th scope="row"><code>resource_group.create</code></th><td>boolean</td><td><code>true</code></td><td class="req"><span class="req-no">Optional</span></td><td><code>true</code> = Terraform creates the RG; <code>false</code> = it must already exist.</td></tr><tr><th scope="row"><code>resource_group.name</code></th><td>string</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Resource group name, e.g. <code>rg-umbra-dev</code>.</td></tr><tr><th scope="row"><code>name_prefix</code></th><td>string</td><td><code>umbra</code></td><td class="req"><span class="req-no">Optional</span></td><td>Prefix for generated resource names: 3–10 lowercase letters/digits, starting with a letter (<code>^[a-z][a-z0-9]{2,9}$</code>).</td></tr><tr><th scope="row"><code>subscription_id</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Target subscription. Defaults to the current <code>az account show</code> subscription.</td></tr><tr><th scope="row"><code>tags</code></th><td>map&amp;lt;string,string&amp;gt;</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Extra tags applied to every UMBRA resource (e.g. <code>project</code>, <code>owner</code>).</td></tr></tbody></table></div>
+        </section>
+
+        <section aria-labelledby="production">
+          <h2 id="production"><code>production</code></h2>
+          <p>The model your users get answers from. UMBRA <strong>never modifies or recreates it</strong> — the <code>production_backend</code> module only looks it up.</p>
+<div class="table-wrap"><table><caption><code>production</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>type</code></th><td>enum</td><td><code>foundry</code></td><td class="req"><span class="req-no">Optional</span></td><td><code>foundry</code> (Azure AI Foundry / Azure OpenAI) or <code>external</code> (any OpenAI-compatible endpoint).</td></tr><tr><th scope="row"><code>foundry_account_name</code></th><td>string</td><td>—</td><td class="req"><span class="req-cond">when type = foundry</span></td><td>Existing Foundry / Azure OpenAI account (looked up, never created).</td></tr><tr><th scope="row"><code>foundry_resource_group</code></th><td>string</td><td>—</td><td class="req"><span class="req-cond">when type = foundry</span></td><td>Resource group of that account.</td></tr><tr><th scope="row"><code>project_name</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Foundry project — informational only (reports).</td></tr><tr><th scope="row"><code>deployment_name</code></th><td>string</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Existing deployment name, e.g. <code>gpt-4o-prod</code>.</td></tr><tr><th scope="row"><code>model_name</code></th><td>string</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Catalog model name (reports and price lookup), e.g. <code>gpt-4o</code>.</td></tr><tr><th scope="row"><code>api_version</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Azure OpenAI data-plane API version used by the APIM backend, e.g. <code>2024-10-21</code>.</td></tr><tr><th scope="row"><code>base_url</code></th><td>string</td><td>—</td><td class="req"><span class="req-cond">when type = external</span></td><td>Base URL of the external endpoint, e.g. <code>https://my-llm.example.com/v1</code>.</td></tr><tr><th scope="row"><code>api_key_secret</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td><code>type: external</code> only: Key Vault <em>secret name</em> holding the key (never the key itself).</td></tr><tr><th scope="row"><code>pricing</code></th><td>object</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Price of the production model — see <a href="#pricing">pricing</a>.</td></tr><tr><th scope="row"><code>dry_run</code></th><td>object</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Simulation profile used only by <code>emulator dry-run</code> / <code>demo --dry-run</code> — see <a href="#dry-run">dry_run</a>.</td></tr></tbody></table></div>
+          <h3 id="pricing">Pricing object (<code>production.pricing</code> and <code>candidates[].pricing</code>)</h3>
+          <p>Either per-token prices (<code>input_per_1m</code> <em>and</em> <code>output_per_1m</code>) or a fixed hourly price (<code>per_hour</code>) is required.</p>
+<div class="table-wrap"><table><caption><code>pricing</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>input_per_1m</code></th><td>number ≥ 0</td><td>—</td><td class="req"><span class="req-cond">with output_per_1m, or per_hour</span></td><td>Price per 1M input (prompt) tokens.</td></tr><tr><th scope="row"><code>output_per_1m</code></th><td>number ≥ 0</td><td>—</td><td class="req"><span class="req-cond">with input_per_1m, or per_hour</span></td><td>Price per 1M output (completion) tokens.</td></tr><tr><th scope="row"><code>cached_input_per_1m</code></th><td>number ≥ 0</td><td><code>input_per_1m</code></td><td class="req"><span class="req-no">Optional</span></td><td>Price per 1M cached input tokens (from <code>usage.prompt_tokens_details.cached_tokens</code>).</td></tr><tr><th scope="row"><code>per_hour</code></th><td>number ≥ 0</td><td>—</td><td class="req"><span class="req-cond">or the two token prices</span></td><td>Fixed-cost hosting (self-hosted, dedicated): monthly cost = <code>per_hour × 730</code>; per call = monthly cost ÷ monthly requests.</td></tr><tr><th scope="row"><code>currency</code></th><td>string</td><td><code>USD</code></td><td class="req"><span class="req-no">Optional</span></td><td>ISO 4217 code (<code>^[A-Z]{3}$</code>) used in every report. Set it on <code>production.pricing</code>.</td></tr></tbody></table></div>
+          <div class="callout warn"><span class="callout-title">Unpriced models</span><p>A price of <code>0</code> is treated as <em>unpriced</em>: the model is still evaluated, but the scoreboard shows a warning and excludes it from savings and BEST VALUE.</p></div>
+
+          <h3 id="dry-run">Dry-run profile (<code>production.dry_run</code> and <code>candidates[].dry_run</code>)</h3>
+<div class="table-wrap"><table><caption><code>dry_run</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>quality</code></th><td>number 0–1</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Probability that a simulated answer is fully correct (otherwise degraded / wrong).</td></tr><tr><th scope="row"><code>latency_ms</code></th><td>number ≥ 0</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Base latency before token generation.</td></tr><tr><th scope="row"><code>tokens_per_second</code></th><td>number &amp;gt; 0</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Simulated generation speed (drives total latency and TTFT).</td></tr><tr><th scope="row"><code>error_rate</code></th><td>number 0–1</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Probability that a simulated call fails (HTTP 429 / 5xx / timeout).</td></tr></tbody></table></div>
+        </section>
+
+        <section aria-labelledby="apim">
+          <h2 id="apim"><code>apim</code></h2>
+<div class="table-wrap"><table><caption><code>apim</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>mode</code></th><td>enum</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td><code>existing</code> = look up and <strong>only</strong> add UMBRA objects; <code>new</code> = create an API Management instance.</td></tr><tr><th scope="row"><code>name</code></th><td>string</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>APIM instance name (existing, or the name to create).</td></tr><tr><th scope="row"><code>resource_group</code></th><td>string</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Its resource group.</td></tr><tr><th scope="row"><code>sku</code></th><td>enum</td><td>—</td><td class="req"><span class="req-cond">when mode = new</span></td><td><code>Developer</code> | <code>Basic</code> | <code>BasicV2</code> | <code>Standard</code> | <code>StandardV2</code> | <code>Premium</code> | <code>Consumption</code>.</td></tr><tr><th scope="row"><code>sku_capacity</code></th><td>integer ≥ 1</td><td><code>1</code></td><td class="req"><span class="req-no">Optional</span></td><td>Units, <code>mode: new</code> only.</td></tr><tr><th scope="row"><code>publisher_email</code></th><td>email</td><td>—</td><td class="req"><span class="req-cond">when mode = new</span></td><td>Publisher e-mail, <code>mode: new</code> only.</td></tr><tr><th scope="row"><code>publisher_name</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Publisher name, <code>mode: new</code> only.</td></tr><tr><th scope="row"><code>api_path</code></th><td>string</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Path of the UMBRA API: <code>https://&lt;gateway&gt;/&lt;api_path&gt;/deployments/…</code>, e.g. <code>umbra/openai</code>. Pattern <code>^[a-zA-Z0-9][a-zA-Z0-9/_-]*$</code>.</td></tr><tr><th scope="row"><code>shadow</code></th><td>object</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Capture settings — see below.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><caption><code>apim.shadow</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>enabled</code></th><td>boolean</td><td><code>true</code></td><td class="req"><span class="req-no">Optional</span></td><td>Master switch for mirroring (named value <code>umbra-shadow-enabled</code>). <code>false</code> = nothing is captured.</td></tr><tr><th scope="row"><code>mode</code></th><td>enum</td><td><code>eventhub</code></td><td class="req"><span class="req-no">Optional</span></td><td><code>eventhub</code>: log-to-eventhub → Shadow Dispatcher fans out. <code>apim-fanout</code>: <code>send-one-way-request</code> per candidate straight from APIM (reference-repo behaviour; Foundry / HTTPS candidates only). <a href="architecture.html#modes">Compare</a>.</td></tr><tr><th scope="row"><code>sampling_percent</code></th><td>number 0–100</td><td><code>100</code></td><td class="req"><span class="req-no">Optional</span></td><td>Percentage of eligible production calls mirrored (named value <code>umbra-sampling-percent</code>). Biggest cost lever.</td></tr><tr><th scope="row"><code>include_operations</code></th><td>string[] (min 1)</td><td><code>[chat/completions]</code></td><td class="req"><span class="req-no">Optional</span></td><td>Operations mirrored, matched as a suffix of the URL path.</td></tr><tr><th scope="row"><code>redact_pii</code></th><td>boolean</td><td><code>false</code></td><td class="req"><span class="req-no">Optional</span></td><td>Mask e-mail addresses, phone numbers, card-like and IBAN-like numbers in the captured copy (production is unaffected).</td></tr><tr><th scope="row"><code>max_body_chars</code></th><td>integer 1000–180000</td><td><code>60000</code></td><td class="req"><span class="req-no">Optional</span></td><td>Request / response bodies are truncated to this many characters (APIM caps Event Hubs messages at 200 KB).</td></tr></tbody></table></div>
+        </section>
+
+        <section aria-labelledby="candidates">
+          <h2 id="candidates"><code>candidates</code></h2>
+          <p>A list (at least one) of models to shadow-test, in any mix of provider types. All are called through an OpenAI-compatible chat-completions contract (<a href="providers.html#contract">details</a>).</p>
+<div class="table-wrap"><table><caption>Common keys (every candidate type)</caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>id</code></th><td>string</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>Unique id used in APIM backend names, headers and reports. Pattern <code>^[a-z0-9][a-z0-9-]{0,39}$</code>.</td></tr><tr><th scope="row"><code>type</code></th><td>enum</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td><code>foundry</code> | <code>fireworks</code> | <code>baseten</code> | <code>selfhosted</code>.</td></tr><tr><th scope="row"><code>enabled</code></th><td>boolean</td><td><code>true</code></td><td class="req"><span class="req-no">Optional</span></td><td><code>false</code> keeps the candidate in config without calling it.</td></tr><tr><th scope="row"><code>display_name</code></th><td>string</td><td><code>id</code></td><td class="req"><span class="req-no">Optional</span></td><td>Name shown in reports, e.g. <code>"Llama 3.3 70B"</code>.</td></tr><tr><th scope="row"><code>pricing</code></th><td>object</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td><a href="#pricing">Pricing object</a>: token prices or <code>per_hour</code>.</td></tr><tr><th scope="row"><code>timeout_seconds</code></th><td>number 1–600</td><td><code>dispatcher.default_timeout_seconds</code></td><td class="req"><span class="req-no">Optional</span></td><td>Per-call timeout.</td></tr><tr><th scope="row"><code>retries</code></th><td>integer 0–10</td><td><code>dispatcher.default_retries</code></td><td class="req"><span class="req-no">Optional</span></td><td>Retries on 429 / 5xx / timeout with exponential back-off honouring <code>Retry-After</code>.</td></tr><tr><th scope="row"><code>max_concurrency</code></th><td>integer 1–256</td><td><code>dispatcher.default_max_concurrency</code></td><td class="req"><span class="req-no">Optional</span></td><td>In-flight calls for this candidate inside one dispatcher instance.</td></tr><tr><th scope="row"><code>min_max_tokens</code></th><td>integer ≥ 0</td><td><code>0</code></td><td class="req"><span class="req-no">Optional</span></td><td>Floor for <code>max_tokens</code> — reasoning models need room to think.</td></tr><tr><th scope="row"><code>drop_params</code></th><td>string[]</td><td><code>[]</code></td><td class="req"><span class="req-no">Optional</span></td><td>Extra request fields removed for this provider, e.g. <code>[logprobs]</code>.</td></tr><tr><th scope="row"><code>request_overrides</code></th><td>object</td><td><code>{}</code></td><td class="req"><span class="req-no">Optional</span></td><td>Merged into the request body, e.g. <code>{ temperature: 0.2 }</code>.</td></tr><tr><th scope="row"><code>dry_run</code></th><td>object</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td><a href="#dry-run">Simulation profile</a> for the emulator's dry-run.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><caption>Provider-specific keys</caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>model</code></th><td>string</td><td>—</td><td class="req"><span class="req-cond">fireworks (direct), baseten, selfhosted</span></td><td>Model id sent in the request body, e.g. <code>accounts/fireworks/models/llama-v3p3-70b-instruct</code>.</td></tr><tr><th scope="row"><code>base_url</code></th><td>string (http/https)</td><td>—</td><td class="req"><span class="req-cond">baseten, selfhosted</span></td><td>OpenAI-compatible base URL ending in <code>/v1</code>. Fireworks defaults to <code>https://api.fireworks.ai/inference/v1</code>.</td></tr><tr><th scope="row"><code>api_key_secret</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Key Vault <em>secret name</em> holding the API key (Fireworks, Baseten, Foundry with <code>auth: key</code>).</td></tr><tr><th scope="row"><code>auth</code></th><td>string or object</td><td><code>managed_identity (Foundry)</code></td><td class="req"><span class="req-no">Optional</span></td><td>String: <code>managed_identity</code> | <code>key</code> | <code>none</code>. Object (self-hosted): <code>{ header, secret, prefix }</code> — see below.</td></tr><tr><th scope="row"><code>auth.header</code></th><td>string</td><td>—</td><td class="req"><span class="req-cond">when auth is an object</span></td><td>Header carrying the credential, e.g. <code>Authorization</code>, <code>api-key</code>, <code>x-api-key</code>.</td></tr><tr><th scope="row"><code>auth.secret</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Key Vault secret name for the credential.</td></tr><tr><th scope="row"><code>auth.prefix</code></th><td>string</td><td><code>""</code></td><td class="req"><span class="req-no">Optional</span></td><td>Prepended to the secret value, e.g. <code>"Bearer "</code>.</td></tr><tr><th scope="row"><code>hosting</code></th><td>enum</td><td><code>direct</code></td><td class="req"><span class="req-no">Optional</span></td><td>Fireworks only: <code>direct</code> (Fireworks API) or <code>foundry</code> (Fireworks model deployed on Foundry — behaves like a Foundry candidate, needs feature <code>Fireworks.EnableDeploy</code>).</td></tr><tr><th scope="row"><code>foundry_account_name</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Foundry account of the deployment (Foundry, Fireworks-on-Foundry).</td></tr><tr><th scope="row"><code>foundry_resource_group</code></th><td>string</td><td><code>production.foundry_resource_group</code></td><td class="req"><span class="req-no">Optional</span></td><td>Its resource group.</td></tr><tr><th scope="row"><code>deployment_name</code></th><td>string</td><td>—</td><td class="req"><span class="req-cond">foundry; fireworks with hosting = foundry</span></td><td>Deployment name on the account.</td></tr><tr><th scope="row"><code>model_name</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Catalog model name (reports, price lookup, and the model to deploy when <code>create: true</code>).</td></tr><tr><th scope="row"><code>create</code></th><td>boolean</td><td><code>false</code></td><td class="req"><span class="req-no">Optional</span></td><td><code>true</code> = Terraform creates this Foundry deployment (requires quota — <code>./umbra.sh check quota</code>).</td></tr><tr><th scope="row"><code>model_format</code></th><td>string</td><td><code>OpenAI</code></td><td class="req"><span class="req-no">Optional</span></td><td>Catalog format when <code>create: true</code>: <code>OpenAI</code>, <code>Microsoft</code>, <code>Mistral AI</code>, <code>Fireworks</code>…</td></tr><tr><th scope="row"><code>model_version</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Model version when <code>create: true</code>, e.g. <code>"2025-04-14"</code>.</td></tr><tr><th scope="row"><code>sku</code></th><td>enum</td><td><code>GlobalStandard</code></td><td class="req"><span class="req-no">Optional</span></td><td>Deployment SKU: <code>Standard</code> | <code>GlobalStandard</code> | <code>DataZoneStandard</code> | <code>ProvisionedManaged</code> | <code>GlobalProvisionedManaged</code> | <code>DataZoneProvisionedManaged</code> | <code>GlobalBatch</code>.</td></tr><tr><th scope="row"><code>capacity</code></th><td>integer ≥ 1</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>TPM in thousands (or PTUs for provisioned SKUs) when <code>create: true</code>.</td></tr><tr><th scope="row"><code>api_version</code></th><td>string</td><td><code>production.api_version</code></td><td class="req"><span class="req-no">Optional</span></td><td>Data-plane API version for Foundry candidates.</td></tr></tbody></table></div>
+          <div class="callout"><span class="callout-title">Conditional requirements enforced by the schema</span>
+            <ul>
+              <li><code>type: foundry</code> → <code>deployment_name</code> required.</li>
+              <li><code>type: baseten</code> or <code>selfhosted</code> → <code>base_url</code> and <code>model</code> required.</li>
+              <li><code>type: fireworks</code> + <code>hosting: foundry</code> → <code>deployment_name</code> required; otherwise <code>model</code> required.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="judge">
+          <h2 id="judge"><code>judge</code></h2>
+          <p>The LLM-as-judge used by the evaluators. Use a model that <strong>differs from the production model</strong> to limit self-preference bias.</p>
+<div class="table-wrap"><table><caption><code>judge</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>type</code></th><td>enum</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td><code>foundry</code> | <code>azure</code> | <code>openai</code> | <code>mock</code> (deterministic heuristic for demos and tests).</td></tr><tr><th scope="row"><code>foundry_account_name</code></th><td>string</td><td><code>production.foundry_account_name</code></td><td class="req"><span class="req-no">Optional</span></td><td>Foundry account hosting the judge deployment.</td></tr><tr><th scope="row"><code>deployment_name</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Judge deployment, e.g. <code>gpt-4.1</code>.</td></tr><tr><th scope="row"><code>model</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Model name for <code>type: openai</code> (or to override the reported judge model).</td></tr><tr><th scope="row"><code>endpoint</code></th><td>string</td><td>—</td><td class="req"><span class="req-cond">type = openai</span></td><td>Endpoint override, e.g. <code>https://my-foundry.services.ai.azure.com</code>.</td></tr><tr><th scope="row"><code>api_version</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>API version for <code>type: azure</code>.</td></tr><tr><th scope="row"><code>api_key_env</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Environment variable holding a key (default: keyless Entra ID token), e.g. <code>UMBRA_JUDGE_API_KEY</code>.</td></tr><tr><th scope="row"><code>embeddings_deployment</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Embeddings deployment for semantic similarity (otherwise a deterministic hashed bag-of-words fallback).</td></tr><tr><th scope="row"><code>rubric</code></th><td>string</td><td><code>config/rubrics/default.yaml</code></td><td class="req"><span class="req-no">Optional</span></td><td>Rubric file: criteria, weights, prompts, thresholds — see <a href="evaluator.html#rubrics">rubrics</a>.</td></tr><tr><th scope="row"><code>temperature</code></th><td>number 0–2</td><td><code>0.0</code></td><td class="req"><span class="req-no">Optional</span></td><td>Judge temperature (overrides the rubric's <code>judge.temperature</code>).</td></tr><tr><th scope="row"><code>workers</code></th><td>integer ≥ 1</td><td><code>4</code></td><td class="req"><span class="req-no">Optional</span></td><td>Parallel judge calls (overrides the rubric's <code>max_workers</code>; CLI <code>--workers</code> wins).</td></tr></tbody></table></div>
+        </section>
+
+        <section aria-labelledby="capture">
+          <h2 id="capture"><code>capture</code></h2>
+<div class="table-wrap"><table><caption><code>capture</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>sink</code></th><td>enum</td><td>—</td><td class="req"><span class="req-yes">Required</span></td><td>APIM → capture transport: <code>eventhub</code> | <code>storage</code> | <code>appinsights</code>.</td></tr><tr><th scope="row"><code>retention_days</code></th><td>integer 1–365</td><td><code>30</code></td><td class="req"><span class="req-no">Optional</span></td><td>Event Hubs retention / blob lifecycle / Log Analytics retention.</td></tr><tr><th scope="row"><code>results_store</code></th><td>enum</td><td><code>blob</code></td><td class="req"><span class="req-no">Optional</span></td><td>Where the dispatcher writes <code>umbra-capture/v1</code> records: <code>blob</code> | <code>cosmos</code> | <code>table</code>.</td></tr><tr><th scope="row"><code>event_hub</code></th><td>object</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Event Hub settings (below).</td></tr><tr><th scope="row"><code>event_hub.sku</code></th><td>enum</td><td><code>Standard</code></td><td class="req"><span class="req-no">Optional</span></td><td><code>Basic</code> | <code>Standard</code> | <code>Premium</code>.</td></tr><tr><th scope="row"><code>event_hub.partitions</code></th><td>integer 1–32</td><td><code>4</code></td><td class="req"><span class="req-no">Optional</span></td><td>Partition count (partition key = correlation id).</td></tr><tr><th scope="row"><code>event_hub.name</code></th><td>string</td><td><code>umbra-requests</code></td><td class="req"><span class="req-no">Optional</span></td><td>Hub name.</td></tr></tbody></table></div>
+        </section>
+
+        <section aria-labelledby="dispatcher">
+          <h2 id="dispatcher"><code>dispatcher</code></h2>
+<div class="table-wrap"><table><caption><code>dispatcher</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>hosting</code></th><td>enum</td><td><code>function</code></td><td class="req"><span class="req-no">Optional</span></td><td><code>function</code> (Azure Functions Flex Consumption, Event Hub trigger) or <code>containerapp_job</code> (event-driven Container Apps Job scaled by KEDA).</td></tr><tr><th scope="row"><code>default_timeout_seconds</code></th><td>number ≥ 1</td><td><code>120</code></td><td class="req"><span class="req-no">Optional</span></td><td>Default per-call timeout for candidates.</td></tr><tr><th scope="row"><code>default_retries</code></th><td>integer ≥ 0</td><td><code>2</code></td><td class="req"><span class="req-no">Optional</span></td><td>Default retries on 429 / 5xx / timeout.</td></tr><tr><th scope="row"><code>default_max_concurrency</code></th><td>integer ≥ 1</td><td><code>8</code></td><td class="req"><span class="req-no">Optional</span></td><td>Default in-flight calls per candidate per instance.</td></tr><tr><th scope="row"><code>stream</code></th><td>boolean</td><td><code>false</code></td><td class="req"><span class="req-no">Optional</span></td><td><code>true</code> = call candidates with <code>stream: true</code> to measure time-to-first-token.</td></tr><tr><th scope="row"><code>image</code></th><td>string</td><td>—</td><td class="req"><span class="req-no">Optional</span></td><td>Container image for <code>containerapp_job</code> hosting (your registry), e.g. <code>myacr.azurecr.io/umbra-dispatcher:1.0</code>.</td></tr></tbody></table></div>
+        </section>
+
+        <section aria-labelledby="evaluation">
+          <h2 id="evaluation"><code>evaluation</code></h2>
+<div class="table-wrap"><table><caption><code>evaluation</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>monthly_requests</code></th><td>"auto" or integer ≥ 1</td><td><code>auto</code></td><td class="req"><span class="req-no">Optional</span></td><td>Volume used for monthly cost projections. <code>auto</code> extrapolates from the captured traffic (requests per hour in the capture window × 720; falls back to dataset size × 1000 when the window is shorter than an hour); or a number, e.g. <code>1500000</code>. CLI: <code>--monthly-requests</code>.</td></tr><tr><th scope="row"><code>output_dir</code></th><td>string</td><td><code>results</code></td><td class="req"><span class="req-no">Optional</span></td><td>Where <code>&lt;run-id&gt;/results.json</code>, <code>results.csv</code> and <code>scoreboard.html</code> are written.</td></tr></tbody></table></div>
+        </section>
+
+        <section aria-labelledby="example">
+          <h2 id="example">Full example</h2>
+          <p>This is <code>config/umbra.config.example.yaml</code> as shipped:</p>
+<div class="code-block"><div class="code-label">config/umbra.config.example.yaml</div><pre><code># =====================================================================================================
+#  UMBRA — Shadow-Test Open-Weight Models on Your Real AI Traffic
+#  Fully commented example configuration. Copy to config/umbra.config.yaml and edit.
+#
+#  This ONE file drives everything:
+#    * Terraform (infra/terraform reads it with yamldecode)
+#    * Bash / PowerShell scripts (./umbra.sh, ./umbra.ps1)
+#    * the Shadow Dispatcher, both evaluators (Python / .NET) and both emulators
+#  Validate it with:  ./umbra.sh config validate      (JSON schema: config/umbra.schema.json)
+#
+#  YAML subset note: the Bash / PowerShell scripts parse YAML natively (no Python, no yq). Keep to
+#  block mappings, block lists ("- id: x"), flow maps "{ a: 1, b: 2 }" and flow lists "[a, b]".
+#  Anchors, aliases and multi-line scalars are not supported by the scripts.
+# =====================================================================================================
+
+umbra:
+  environment: dev                    # free text, used in resource names and tags (dev | test | prod ...)
+  location: swedencentral             # Azure region for every resource UMBRA creates
+  resource_group:
+    create: true                      # true = Terraform creates the RG; false = it must already exist
+    name: rg-umbra-dev
+  name_prefix: umbra                  # prefix for generated resource names (3-10 lowercase letters/digits)
+  tags:                               # extra tags applied to every UMBRA resource
+    project: umbra
+    owner: platform-team
+
+# -----------------------------------------------------------------------------------------------------
+# PRODUCTION model — the model your users get answers from. UMBRA never modifies or recreates it.
+# -----------------------------------------------------------------------------------------------------
+production:
+  type: foundry                       # foundry (default) | external (any OpenAI-compatible endpoint)
+  foundry_account_name: my-foundry    # existing Azure AI Foundry / Azure OpenAI account (looked up, never created)
+  foundry_resource_group: rg-ai-prod
+  project_name: my-project            # optional — Foundry project, informational only
+  deployment_name: gpt-4o-prod        # existing deployment name
+  model_name: gpt-4o                  # catalog model name (used for reports and price lookup)
+  api_version: 2024-10-21             # Azure OpenAI data-plane API version used by the APIM backend
+  # base_url: https://my-llm.example.com/v1   # only for type: external
+  # api_key_secret: production-api-key        # only for type: external (Key Vault secret name)
+  pricing:
+    input_per_1m: 2.50                # price per 1M input tokens
+    output_per_1m: 10.00              # price per 1M output tokens
+    cached_input_per_1m: 1.25         # optional — price per 1M cached input tokens (defaults to input price)
+    currency: USD                     # currency used in every report
+  dry_run:                            # optional — only used by `emulator --dry-run` to simulate this model
+    quality: 0.93                     # 0-1 probability an answer is fully correct
+    latency_ms: 950                   # base latency before token generation
+    tokens_per_second: 85             # simulated generation speed
+
+# -----------------------------------------------------------------------------------------------------
+# API MANAGEMENT — the gateway your client apps call.
+# -----------------------------------------------------------------------------------------------------
+apim:
+  mode: existing                      # existing = look up and ONLY add UMBRA objects | new = create an APIM
+  name: apim-contoso
+  resource_group: rg-integration
+  sku: Developer                      # only when mode = new: Developer|Basic|BasicV2|Standard|StandardV2|Premium
+  sku_capacity: 1                     # only when mode = new
+  publisher_email: admin@contoso.com  # only when mode = new
+  publisher_name: Contoso             # only when mode = new
+  api_path: umbra/openai              # path of the UMBRA API: https://&lt;gateway&gt;/umbra/openai/deployments/...
+  shadow:
+    enabled: true                     # master switch for mirroring (named value umbra-shadow-enabled)
+    mode: eventhub                    # eventhub (default): log-to-eventhub -&gt; Shadow Dispatcher fans out
+                                      # apim-fanout: send-one-way-request per candidate straight from APIM
+                                      #              (reference-repo behaviour; Foundry/HTTPS candidates only)
+    sampling_percent: 100             # % of eligible production calls mirrored (0-100)
+    include_operations: [chat/completions]   # operations mirrored (suffix match on the URL path)
+    redact_pii: false                 # true = mask e-mails, phone numbers, card / IBAN-like numbers before capture
+    max_body_chars: 60000             # request / response bodies are truncated to this size (Event Hubs 200 KB cap)
+
+# -----------------------------------------------------------------------------------------------------
+# CANDIDATES — any number, any mix of provider types. All are called through an OpenAI-compatible
+# chat-completions contract. Common optional keys for every candidate:
+#   enabled: true                     # false = keep in config but do not call
+#   display_name: "Llama 3.3 70B"     # name shown in reports (defaults to id)
+#   timeout_seconds: 120              # per call
+#   retries: 2                        # on 429 / 5xx / timeout, exponential back-off honouring Retry-After
+#   max_concurrency: 8                # in-flight calls for this candidate inside one dispatcher instance
+#   min_max_tokens: 0                 # floor for max_tokens (reasoning models need room to think)
+#   drop_params: [logprobs]           # extra request fields removed for this provider
+#   request_overrides: { temperature: 0.2 }   # merged into the request body
+#   pricing: { input_per_1m, output_per_1m, cached_input_per_1m } or { per_hour } for fixed-cost hosting
+#   dry_run: { quality, latency_ms, tokens_per_second }   # simulation profile for emulator --dry-run
+# -----------------------------------------------------------------------------------------------------
+candidates:
+  # Azure AI Foundry deployment — managed identity (preferred) or key. Set create: true to let Terraform
+  # create the deployment on the account (requires quota; see ./umbra.sh check quota).
+  - id: foundry-mini
+    type: foundry
+    foundry_account_name: my-foundry
+    # foundry_resource_group: rg-ai-prod      # defaults to production.foundry_resource_group
+    deployment_name: gpt-4.1-mini
+    model_name: gpt-4.1-mini
+    # create: false                           # true = Terraform creates this deployment
+    # model_format: OpenAI                    # catalog format when create: true (OpenAI, Microsoft, Mistral AI, Fireworks, ...)
+    # model_version: "2025-04-14"
+    # sku: GlobalStandard                     # Standard | GlobalStandard | DataZoneStandard | ProvisionedManaged
+    # capacity: 50                            # TPM in thousands (or PTU for ProvisionedManaged)
+    # auth: managed_identity                  # managed_identity (default) | key (key read from Key Vault secret api_key_secret)
+    pricing: { input_per_1m: 0.40, output_per_1m: 1.60 }
+
+  # Fireworks AI — direct API (hosting: direct, default) or Fireworks models on Azure AI Foundry
+  # (hosting: foundry -&gt; behaves like a foundry candidate; needs feature Fireworks.EnableDeploy).
+  - id: fw-llama
+    type: fireworks
+    model: accounts/fireworks/models/llama-v3p3-70b-instruct
+    base_url: https://api.fireworks.ai/inference/v1
+    api_key_secret: fireworks-api-key           # Key Vault secret name, never the key itself
+    pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }
+
+  # Baseten — OpenAI-compatible Model APIs (base_url https://inference.baseten.co/v1) or a dedicated
+  # deployment (base_url https://model-&lt;id&gt;.api.baseten.co/environments/production/sync/v1).
+  - id: bt-qwen
+    type: baseten
+    model: &lt;baseten-model-id-or-slug&gt;
+    base_url: https://inference.baseten.co/v1
+    api_key_secret: baseten-api-key
+    pricing: { input_per_1m: 0.0, output_per_1m: 0.0 }   # 0 = unpriced -&gt; reported as a warning
+
+  # Any OpenAI-compatible endpoint: vLLM, TGI, Ollama, AKS, Container Apps, VM ...
+  - id: vllm-onprem
+    type: selfhosted
+    base_url: https://my-vllm.example.com/v1
+    model: mistral-small
+    auth:
+      header: Authorization           # header carrying the credential (use "none" for no auth)
+      secret: selfhosted-key          # Key Vault secret name
+      prefix: "Bearer "               # prepended to the secret value
+    pricing: { per_hour: 3.20 }       # fixed-cost option: monthly cost = per_hour x 730 h
+
+# -----------------------------------------------------------------------------------------------------
+# JUDGE — LLM-as-judge used by the evaluators. Use a model that differs from the production model.
+# -----------------------------------------------------------------------------------------------------
+judge:
+  type: foundry                       # foundry | azure | openai | mock (mock = deterministic heuristic, demos/tests)
+  foundry_account_name: my-foundry    # defaults to production.foundry_account_name
+  deployment_name: gpt-4.1
+  # endpoint: https://my-foundry.services.ai.azure.com   # optional override (required for openai)
+  # api_version: 2024-10-21                              # for type: azure
+  # api_key_env: UMBRA_JUDGE_API_KEY                     # optional: env var holding a key (default keyless / Entra ID)
+  # embeddings_deployment: text-embedding-3-small        # optional: semantic similarity via embeddings
+  rubric: config/rubrics/default.yaml # criteria, weights, prompt, thresholds (see docs/evaluator.html)
+
+# -----------------------------------------------------------------------------------------------------
+# CAPTURE — where mirrored traffic and candidate results land.
+# -----------------------------------------------------------------------------------------------------
+capture:
+  sink: eventhub                      # eventhub | storage | appinsights  (APIM -&gt; capture transport)
+  retention_days: 30                  # Event Hubs retention / blob lifecycle / Log Analytics retention
+  results_store: blob                 # blob | cosmos | table  (where the dispatcher writes umbra-capture/v1 records)
+  # event_hub: { sku: Standard, partitions: 4, name: umbra-requests }
+
+# -----------------------------------------------------------------------------------------------------
+# DISPATCHER — the service that replays mirrored requests to every enabled candidate.
+# -----------------------------------------------------------------------------------------------------
+dispatcher:
+  hosting: function                   # function (Flex Consumption, Event Hub trigger) | containerapp_job (event-driven KEDA job)
+  default_timeout_seconds: 120
+  default_retries: 2
+  default_max_concurrency: 8
+  # stream: false                     # true = call candidates with stream=true to measure TTFT
+
+# -----------------------------------------------------------------------------------------------------
+# EVALUATION — defaults for the evaluators (CLI flags override these).
+# -----------------------------------------------------------------------------------------------------
+evaluation:
+  monthly_requests: auto              # auto = extrapolate from captured traffic; or a number, e.g. 1500000
+  output_dir: results                 # results/&lt;run-id&gt;/results.json + scoreboard.html</code></pre></div>
+        </section>
+
+        <section aria-labelledby="validation">
+          <h2 id="validation">Schema validation</h2>
+          <p>Validate before every deploy — <code>preflight</code> and <code>deploy</code> also run it automatically:</p>
+<div class="tabs" id="sh1" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh config validate
+./umbra.sh config validate --config config/umbra.prod.yaml --output json</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 config validate
+./umbra.ps1 config validate -Config config/umbra.prod.yaml -Output json</code></pre></div></div>
+</div>
+<div class="terminal" role="img" aria-label="Sample config validate output with one failure for a misspelled key and one warning"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh config validate</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh config validate</span>
+<span class="t-head">UMBRA config validate</span> <span class="t-dim">· config/umbra.config.yaml · schema config/umbra.schema.json</span>
+<span class="t-pass">PASS</span> umbra, production, apim, candidates, judge, capture present
+<span class="t-pass">PASS</span> 4 candidates, ids unique: foundry-mini, fw-llama, bt-qwen, vllm-onprem
+<span class="t-fail">FAIL</span> candidates[1].max_concurency: additional property not allowed <span class="t-dim">(did you mean max_concurrency?)</span>
+<span class="t-warn">WARN</span> candidates[2] bt-qwen: pricing 0 → reported as unpriced
+<span class="t-warn">WARN</span> judge.deployment_name equals production deployment — risk of self-preference bias
+<span class="t-dim">summary:</span> <span class="t-pass">2 pass</span> · <span class="t-warn">2 warn</span> · <span class="t-fail">1 fail</span>  <span class="t-dim">(exit 1)</span></pre></div>
+          <p>Editors with JSON-schema support for YAML (e.g. VS Code with the YAML extension) can validate as you type — add this first line to your config:</p>
+<div class="code-block"><div class="code-label">yaml</div><pre><code># yaml-language-server: $schema=./umbra.schema.json</code></pre></div>
+          <p>Beyond the schema, <code>config validate</code> checks cross-field rules: unique candidate ids, judge ≠ production, rubric file exists, unpriced models, and that <code>apim-fanout</code> is only used with candidates APIM can reach.</p>
+        </section>
+      <nav class="pager" aria-label="Previous and next page">
+        <a class="prev" href="getting-started.html"><span class="dir">← Previous</span><span class="title">Get started</span></a>
+        <a class="next" href="scripts.html"><span class="dir">Next →</span><span class="title">Scripts</span></a>
+      </nav>
+      </article>
+      <aside class="toc" aria-label="On this page" data-toc><h2>On this page</h2></aside>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

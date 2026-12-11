@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting started · UMBRA</title>
+  <meta name="description" content="Install prerequisites, run preflight checks, configure umbra.config.yaml, deploy UMBRA on a new or existing Azure API Management, smoke test, evaluate, publish the scoreboard and clean up.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="Getting started · UMBRA">
+  <meta property="og:description" content="Install prerequisites, run preflight checks, configure umbra.config.yaml, deploy UMBRA on a new or existing Azure API Management, smoke test, evaluate, publish the scoreboard and clean up.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="getting-started.html" aria-current="page">Get started</a></li>
+        <li><a href="configuration.html">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html">Providers</a></li>
+        <li><a href="evaluator.html">Evaluator</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-hero">
+      <canvas class="particles" data-density="0.55" aria-hidden="true"></canvas>
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li><li aria-current="page">Get started</li></ol></nav>
+        <span class="eyebrow">Guide</span>
+        <h1>Getting started</h1>
+        <p class="lede">From zero to your first scoreboard: prerequisites, preflight, configuration, deployment on a new or existing API Management, smoke test, evaluation, publishing and clean-up.</p>
+      </div>
+    </div>
+    <div class="container doc-layout">
+      <article class="doc-content">
+<div class="callout tip">
+          <span class="callout-title">Just want to see it?</span>
+          <p>Run <code>./umbra.sh demo --dry-run</code> (or <code>./umbra.ps1 demo -DryRun</code>). It needs no Azure subscription: production and every candidate are simulated from their <code>dry_run</code> profiles, a mock judge scores the answers, and a full scoreboard lands in <code>results/</code>.</p>
+        </div>
+
+        <section aria-labelledby="prerequisites">
+          <h2 id="prerequisites">1. Prerequisites</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">What</th><th scope="col">Why</th><th scope="col">Notes</th></tr></thead>
+              <tbody>
+                <tr><td>Azure subscription</td><td>Everything UMBRA deploys</td><td><strong>Owner</strong>, or <strong>Contributor + User Access Administrator</strong> (role assignments for managed identities). Check with <code>./umbra.sh check permissions</code>.</td></tr>
+                <tr><td>Azure CLI (<code>az</code>)</td><td>Scripts, preflight, sign-in</td><td>The scripts use only <code>az</code> + the native shell; <code>jq</code> is optional. Run <code>az login</code> first.</td></tr>
+                <tr><td>Terraform</td><td><code>deploy</code> / <code>destroy</code></td><td>Uses the <code>azurerm</code> and <code>azapi</code> providers; reads <code>config/umbra.config.yaml</code> with <code>yamldecode</code>.</td></tr>
+                <tr><td>Bash <em>or</em> PowerShell 7</td><td><code>./umbra.sh</code> / <code>./umbra.ps1</code></td><td>Feature-identical. Windows users can use either PowerShell or WSL.</td></tr>
+                <tr><td>Python 3 <em>or</em> .NET SDK</td><td>Evaluator and emulator</td><td>Pick one with <code>--lang python|dotnet</code>; both produce identical <code>results.json</code>.</td></tr>
+                <tr><td>A production Foundry deployment</td><td>The model you compare against</td><td>Looked up, never modified. An external OpenAI-compatible endpoint also works (<code>production.type: external</code>).</td></tr>
+                <tr><td>Candidate access</td><td>Models to test</td><td>Foundry quota and/or Fireworks / Baseten API keys, or your own endpoint. <a href="security.html#data">Get data-handling approval</a> before sending real prompts to third parties.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Resource providers used: <code>Microsoft.ApiManagement</code>, <code>Microsoft.CognitiveServices</code>, <code>Microsoft.EventHub</code>, <code>Microsoft.Web</code> or <code>Microsoft.App</code>, <code>Microsoft.Storage</code>, <code>Microsoft.KeyVault</code>, <code>Microsoft.Insights</code>, <code>Microsoft.OperationalInsights</code>. Preflight tells you which ones are missing.</p>
+        </section>
+
+        <section aria-labelledby="preflight">
+          <h2 id="preflight">2. Run preflight</h2>
+          <p><code>preflight</code> runs every check in one go: sign-in and subscription, role assignments, resource providers, the configuration schema, APIM (when <code>mode: existing</code>), the production Foundry account and deployment, regional quota for candidates with <code>create: true</code>, and provider checks for Fireworks / Baseten / self-hosted candidates.</p>
+<div class="tabs" id="sh3" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh preflight</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 preflight</code></pre></div></div>
+</div>
+<div class="terminal" role="img" aria-label="Sample preflight output with mostly PASS results, two warnings and no failures"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh preflight</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh preflight</span>
+<span class="t-head">UMBRA preflight</span> <span class="t-dim">· config/umbra.config.yaml · subscription Contoso-AI (3f1c…)</span>
+<span class="t-pass">PASS</span> az CLI signed in as ops@contoso.com
+<span class="t-pass">PASS</span> config valid against config/umbra.schema.json
+<span class="t-pass">PASS</span> role: Owner on subscription
+<span class="t-pass">PASS</span> providers registered: ApiManagement, CognitiveServices, EventHub, Web, Storage, KeyVault, Insights
+<span class="t-pass">PASS</span> APIM apim-contoso (Developer, swedencentral) found — mode existing
+<span class="t-warn">WARN</span> APIM apim-contoso has no system-assigned managed identity — deploy will enable it
+<span class="t-pass">PASS</span> production deployment my-foundry/gpt-4o-prod (gpt-4o, GlobalStandard) found
+<span class="t-pass">PASS</span> candidate foundry-mini: deployment gpt-4.1-mini exists
+<span class="t-pass">PASS</span> candidate fw-llama: api.fireworks.ai reachable, model listed
+<span class="t-warn">WARN</span> candidate bt-qwen: pricing is 0 — it will be reported as unpriced
+<span class="t-pass">PASS</span> candidate vllm-onprem: https://my-vllm.example.com/v1/models → 200
+<span class="t-dim">summary:</span> <span class="t-pass">9 pass</span> · <span class="t-warn">2 warn</span> · <span class="t-fail">0 fail</span>  <span class="t-dim">(exit 0)</span></pre></div>
+          <p>Fix every <span class="badge badge-fail">FAIL</span> before deploying (exit code <code>1</code>). Warnings are informative. See <a href="scripts.html#preflight">all checks and flags</a>.</p>
+        </section>
+
+        <section aria-labelledby="configure">
+          <h2 id="configure">3. Configure</h2>
+          <p>One file drives everything: Terraform, scripts, dispatcher, evaluators and emulators.</p>
+<div class="tabs" id="sh4" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>cp config/umbra.config.example.yaml config/umbra.config.yaml
+# edit: production, apim, candidates, judge
+./umbra.sh config validate</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>Copy-Item config/umbra.config.example.yaml config/umbra.config.yaml
+# edit: production, apim, candidates, judge
+./umbra.ps1 config validate</code></pre></div></div>
+</div>
+          <p>The minimum you must set:</p>
+          <ul>
+            <li><code>umbra.location</code>, <code>umbra.resource_group</code> — where UMBRA's own resources go.</li>
+            <li><code>production</code> — your Foundry account, resource group, deployment name, model name and <strong>pricing</strong>.</li>
+            <li><code>apim</code> — <code>mode: existing</code> with <code>name</code> / <code>resource_group</code>, or <code>mode: new</code> with <code>sku</code> and <code>publisher_email</code>.</li>
+            <li><code>candidates</code> — at least one, each with <code>id</code>, <code>type</code> and <code>pricing</code>.</li>
+            <li><code>judge</code> — a deployment that differs from the production model.</li>
+          </ul>
+          <p>Add candidates interactively with <code>./umbra.sh candidates add</code>, or read the <a href="configuration.html">configuration reference</a> and <a href="providers.html">provider guides</a>.</p>
+        </section>
+
+        <section aria-labelledby="deploy">
+          <h2 id="deploy">4. Deploy</h2>
+          <p>Review the plan first, then apply:</p>
+<div class="tabs" id="sh5" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh deploy --plan-only
+./umbra.sh deploy</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 deploy -PlanOnly
+./umbra.ps1 deploy</code></pre></div></div>
+</div>
+          <div class="compare">
+            <div class="card">
+              <h3><code>apim.mode: new</code></h3>
+              <p>Terraform creates an API Management instance (<code>sku</code>, <code>sku_capacity</code>, <code>publisher_email</code>, <code>publisher_name</code>) with a system-assigned identity, plus the UMBRA API at <code>apim.api_path</code>.</p>
+              <ul>
+                <li>Best for pilots and demos.</li>
+                <li>Developer / Basic / Standard / Premium take 30–45 minutes to provision; v2 SKUs are faster.</li>
+                <li>Point your app (or the emulator) at <code>https://&lt;gateway&gt;/umbra/openai</code>.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3><code>apim.mode: existing</code></h3>
+              <p>Terraform <strong>looks up</strong> your APIM and only adds UMBRA objects: policy fragments, the <code>umbra-capture-logger</code>, named values, backends, the UMBRA API (and <code>umbra-candidates</code> in apim-fanout mode).</p>
+              <ul>
+                <li>Never modifies your existing APIs, products or policies.</li>
+                <li>Either call the new UMBRA API path, <strong>or</strong> add the fragments to your existing LLM API (below).</li>
+                <li>The APIM managed identity needs <em>Cognitive Services User</em> on the production account (the <code>rbac</code> module assigns it).</li>
+              </ul>
+            </div>
+          </div>
+
+          <h3 id="existing-api">Adding UMBRA to an existing LLM API</h3>
+          <p>If your apps already call an LLM API in APIM and you don't want to change their base URL, add three <code>include-fragment</code> lines and a latency timer to that API's policy (file <code>infra/terraform/policies/existing-api-snippet.xml</code>):</p>
+<div class="code-block"><div class="code-label">existing API policy</div><pre><code>&lt;policies&gt;
+  &lt;inbound&gt;
+    &lt;base /&gt;
+    &lt;include-fragment fragment-id="umbra-shadow-capture" /&gt;
+    &lt;!-- ... your existing authentication / backend policies ... --&gt;
+    &lt;set-variable name="umbraBackendStartTicks" value="@(DateTime.UtcNow.Ticks)" /&gt;
+  &lt;/inbound&gt;
+  &lt;backend&gt;
+    &lt;base /&gt;
+  &lt;/backend&gt;
+  &lt;outbound&gt;
+    &lt;base /&gt;
+    &lt;include-fragment fragment-id="umbra-capture-log" /&gt;
+  &lt;/outbound&gt;
+  &lt;on-error&gt;
+    &lt;base /&gt;
+    &lt;include-fragment fragment-id="umbra-capture-error" /&gt;
+  &lt;/on-error&gt;
+&lt;/policies&gt;</code></pre></div>
+          <div class="callout warn">
+            <span class="callout-title">Placement matters</span>
+            <p>Put <code>umbra-shadow-capture</code> <strong>before</strong> any policy that rewrites the request body, and the <code>umbraBackendStartTicks</code> timer at the <strong>end</strong> of <code>inbound</code>. APIM allows a single policy in <code>&lt;backend&gt;</code>, so never put the timer there.</p>
+          </div>
+          <p><code>./umbra.sh policy render</code> prints the fully rendered XML (named values resolved, candidate calls expanded for apim-fanout) so you can review or paste it.</p>
+
+          <h3 id="secrets">Store provider secrets</h3>
+          <p>Terraform creates Key Vault secrets for every <code>api_key_secret</code> / <code>auth.secret</code> with the placeholder value <code>REPLACE_ME</code> — real keys never go through Terraform state. Set them once after the first deploy:</p>
+<div class="tabs" id="sh6" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>KV=$(./umbra.sh env --output json | jq -r .key_vault_name)
+read -rsp "Fireworks API key: " FW_KEY; echo
+az keyvault secret set --vault-name "$KV" --name fireworks-api-key --value "$FW_KEY" --output none
+unset FW_KEY</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>$kv = (./umbra.ps1 env -Output json | ConvertFrom-Json).key_vault_name
+$key = Read-Host "Fireworks API key" -AsSecureString
+az keyvault secret set --vault-name $kv --name fireworks-api-key `
+  --value ([System.Net.NetworkCredential]::new('', $key).Password) --output none</code></pre></div></div>
+</div>
+          <p>Then <code>./umbra.sh candidates test</code> sends one tiny request to each candidate and reports PASS / FAIL.</p>
+        </section>
+
+        <section aria-labelledby="env">
+          <h2 id="env">5. Wire your app (or the emulator)</h2>
+          <p><code>./umbra.sh env</code> reads Terraform outputs and writes <code>.env</code> (gateway URL, UMBRA API path, subscription key reference, Event Hub, results store, Key Vault name) used by the emulator and evaluators. Print it as JSON with <code>--output json</code>.</p>
+<div class="code-block"><div class="code-label">Python — change only the endpoint</div><pre><code>from openai import AzureOpenAI
+client = AzureOpenAI(
+    azure_endpoint="https://apim-contoso.azure-api.net/umbra",   # was https://my-foundry.openai.azure.com
+    api_key="&lt;APIM subscription key&gt;",
+    api_version="2024-10-21",
+)
+client.chat.completions.create(model="gpt-4o-prod", messages=[{"role": "user", "content": "Hi"}])</code></pre></div>
+        </section>
+
+        <section aria-labelledby="smoke">
+          <h2 id="smoke">6. Smoke test</h2>
+          <p><code>smoke</code> replays a few dataset cases through APIM (the emulator sets <code>x-umbra-case-id</code> and <code>x-umbra-correlation-id</code> on each call), waits for the dispatcher and checks that production and every candidate produced records.</p>
+<div class="tabs" id="sh7" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh smoke --limit 5 --concurrency 2</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 smoke -Limit 5 -Concurrency 2</code></pre></div></div>
+</div>
+<div class="terminal" role="img" aria-label="Sample smoke test output: 5 requests sent, records found for production and all four candidates"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh smoke</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh smoke --limit 5 --concurrency 2</span>
+<span class="t-head">UMBRA smoke</span> <span class="t-dim">· gateway apim-contoso.azure-api.net · dataset contoso-customer-support (5 of 67)</span>
+<span class="t-pass">PASS</span> 5/5 production calls returned 200 (p50 912 ms)
+<span class="t-pass">PASS</span> 5 umbra-request/v1 records on Event Hub umbra-requests
+<span class="t-pass">PASS</span> dispatcher processed 5 requests × 4 candidates
+<span class="t-pass">PASS</span> foundry-mini   5/5 ok
+<span class="t-pass">PASS</span> fw-llama       5/5 ok
+<span class="t-warn">WARN</span> bt-qwen        4/5 ok  <span class="t-dim">(1 × 429, retried twice, gave up)</span>
+<span class="t-pass">PASS</span> vllm-onprem    5/5 ok
+<span class="t-dim">summary:</span> <span class="t-pass">6 pass</span> · <span class="t-warn">1 warn</span> · <span class="t-fail">0 fail</span></pre></div>
+        </section>
+
+        <section aria-labelledby="evaluate">
+          <h2 id="evaluate">7. Generate traffic &amp; evaluate</h2>
+          <p>Let real traffic flow for a while (tune <code>apim.shadow.sampling_percent</code>), or replay the dataset with the <a href="emulator.html">emulator</a>. Then evaluate:</p>
+<div class="tabs" id="sh8" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh evaluate --lang python
+# or the .NET evaluator, a fixed run id and an explicit input file
+./umbra.sh evaluate --lang dotnet --run-id pilot-01 --input captures/pilot-01.jsonl</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 evaluate -Lang python
+# or the .NET evaluator, a fixed run id and an explicit input file
+./umbra.ps1 evaluate -Lang dotnet -RunId pilot-01 -Input captures/pilot-01.jsonl</code></pre></div></div>
+</div>
+          <p>Outputs land in <code>results/&lt;run-id&gt;/</code>: <code>results.json</code> (schema <code>umbra-results/v1</code>), <code>results.csv</code> and <code>scoreboard.html</code>. Read <a href="evaluator.html">how every metric is computed</a> and <a href="scoreboard.html">how to read the scoreboard</a>.</p>
+        </section>
+
+        <section aria-labelledby="publish">
+          <h2 id="publish">8. Publish the scoreboard</h2>
+          <p>Add <code>--publish</code> to upload the report to the Storage static website created by the <code>scoreboard_hosting</code> module. The URL is printed at the end.</p>
+<div class="tabs" id="sh9" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh evaluate --lang python --publish</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 evaluate -Lang python -Publish</code></pre></div></div>
+</div>
+          <div class="callout warn"><span class="callout-title">The report contains prompts and answers</span><p>Static websites are public by default. Keep the storage account behind a private endpoint or share the HTML file through an access-controlled channel when the data is sensitive. See <a href="security.html">Security</a>.</p></div>
+        </section>
+
+        <section aria-labelledby="cleanup">
+          <h2 id="cleanup">9. Clean up</h2>
+          <p><code>destroy</code> removes everything UMBRA created — and only that. In <code>existing</code> mode your APIM, APIs and production deployment stay untouched; Foundry deployments created with <code>create: true</code> are removed.</p>
+<div class="tabs" id="sh10" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh destroy            # asks for confirmation
+./umbra.sh destroy --yes --purge   # non-interactive; also purges soft-deleted Key Vault / Foundry resources</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 destroy
+./umbra.ps1 destroy -Yes -Purge</code></pre></div></div>
+</div>
+          <p>To pause shadowing without destroying anything, set <code>apim.shadow.enabled: false</code> and redeploy — this flips the <code>umbra-shadow-enabled</code> named value, and nothing is captured any more.</p>
+        </section>
+      <nav class="pager" aria-label="Previous and next page">
+        <a class="prev" href="architecture.html"><span class="dir">← Previous</span><span class="title">Architecture</span></a>
+        <a class="next" href="configuration.html"><span class="dir">Next →</span><span class="title">Configuration</span></a>
+      </nav>
+      </article>
+      <aside class="toc" aria-label="On this page" data-toc><h2>On this page</h2></aside>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

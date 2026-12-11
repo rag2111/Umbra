@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emulator &amp; dataset · UMBRA</title>
+  <meta name="description" content="Replay a dataset through Azure API Management with the UMBRA emulator (Python or .NET): concurrency, rate limiting, jitter, repeat, --direct, live UI; simulate everything offline with dry-run; convert CSV or chat logs; and the 67-case Contoso customer-support dataset.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="Emulator &amp; dataset · UMBRA">
+  <meta property="og:description" content="Replay a dataset through Azure API Management with the UMBRA emulator (Python or .NET): concurrency, rate limiting, jitter, repeat, --direct, live UI; simulate everything offline with dry-run; convert CSV or chat logs; and the 67-case Contoso customer-support dataset.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="getting-started.html">Get started</a></li>
+        <li><a href="configuration.html">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html">Providers</a></li>
+        <li><a href="evaluator.html">Evaluator</a></li>
+        <li><a href="emulator.html" aria-current="page">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-hero">
+      <canvas class="particles" data-density="0.55" aria-hidden="true"></canvas>
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li><li aria-current="page">Emulator</li></ol></nav>
+        <span class="eyebrow">Traffic</span>
+        <h1>Emulator & dataset</h1>
+        <p class="lede">No production traffic yet, or want a controlled comparison? The emulator replays a labelled dataset through APIM exactly like a client app would — or simulates the whole pipeline offline with dry-run.</p>
+      </div>
+    </div>
+    <div class="container doc-layout">
+      <article class="doc-content">
+<section aria-labelledby="commands">
+          <h2 id="commands">Three commands</h2>
+          <div class="grid grid-3">
+            <div class="card"><h3><code>run</code></h3><p>Replays a dataset through APIM (or production directly with <code>--direct</code>) with configurable concurrency, rate, jitter and repetitions.</p></div>
+            <div class="card"><h3><code>dry-run</code></h3><p>Simulates production and every enabled candidate offline from their <code>dry_run</code> profiles and writes capture records — no Azure, no network.</p></div>
+            <div class="card"><h3><code>convert</code></h3><p>Turns a CSV or an OpenAI chat-log JSONL into the UMBRA dataset format.</p></div>
+          </div>
+<div class="code-block"><div class="code-label">Python and .NET (same subcommands and flags)</div><pre><code># Python
+python -m umbra_emulator run --endpoint https://apim-contoso.azure-api.net/umbra/openai --concurrency 8
+python -m umbra_emulator dry-run --seed 42
+python -m umbra_emulator convert my-prompts.csv datasets/mine/cases.jsonl
+
+# .NET
+dotnet run --project emulator/dotnet/src/Umbra.Emulator.Cli -- run --endpoint https://apim-contoso.azure-api.net/umbra/openai --concurrency 8
+dotnet run --project emulator/dotnet/src/Umbra.Emulator.Cli -- dry-run --seed 42
+dotnet run --project emulator/dotnet/src/Umbra.Emulator.Cli -- convert my-prompts.csv datasets/mine/cases.jsonl</code></pre></div>
+          <p>The Python and .NET emulators share flags and behaviour; dry-run output is byte-identical between them for the same config, dataset, seed and repeat.</p>
+        </section>
+
+        <section aria-labelledby="run">
+          <h2 id="run">Replay traffic: <code>run</code></h2>
+          <p>Each case becomes one chat-completions call to the UMBRA API with headers <code>x-umbra-case-id</code> (so the evaluator can use the expected answer), <code>x-umbra-correlation-id</code> (a fresh UUID) and <code>x-client-app: umbra-emulator</code>. The APIM subscription key is read from an environment variable (default <code>UMBRA_API_KEY</code>; <code>./umbra.sh env</code> prepares it). Whether a call is mirrored still follows <code>sampling_percent</code> — use 100 for test runs.</p>
+          <div class="table-wrap">
+            <table>
+              <caption><code>run</code> flags</caption>
+              <thead><tr><th scope="col">Flag</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>--config</code></th><td><code>config/umbra.config.yaml</code></td><td>Configuration file.</td></tr>
+                <tr><th scope="row"><code>--dataset</code></th><td>bundled Contoso dataset</td><td>Dataset JSONL.</td></tr>
+                <tr><th scope="row"><code>--endpoint</code></th><td>—</td><td>APIM base URL including the API path, e.g. <code>https://apim-contoso.azure-api.net/umbra/openai</code>. Required unless <code>--direct</code>.</td></tr>
+                <tr><th scope="row"><code>--api-key-env</code></th><td><code>UMBRA_API_KEY</code></td><td>Environment variable holding the APIM subscription key.</td></tr>
+                <tr><th scope="row"><code>--direct</code></th><td>off</td><td>Call the production Foundry deployment directly with a keyless <code>az</code> token — bypasses APIM, so <strong>nothing is mirrored</strong>. Useful to validate a dataset or measure production without the gateway.</td></tr>
+                <tr><th scope="row"><code>--concurrency</code></th><td><code>4</code></td><td>Parallel in-flight requests.</td></tr>
+                <tr><th scope="row"><code>--rate</code></th><td>unlimited</td><td>Maximum requests per second (token-bucket style limiter) — keep production quota and candidate rate limits in mind.</td></tr>
+                <tr><th scope="row"><code>--repeat</code></th><td><code>1</code></td><td>Send each case N times (measures variance; repetitions are tracked in the records).</td></tr>
+                <tr><th scope="row"><code>--jitter-ms</code></th><td><code>0</code></td><td>Random delay before each request: <code>max</code> (e.g. <code>500</code>) or <code>min-max</code> (e.g. <code>0-800</code>) — smooths bursts that trigger 429s.</td></tr>
+                <tr><th scope="row"><code>--limit</code></th><td>all</td><td>Only the first N cases.</td></tr>
+                <tr><th scope="row"><code>--token-limit-param</code></th><td><code>max_tokens</code></td><td><code>max_tokens</code> or <code>max_completion_tokens</code> (required by reasoning models such as o-series / GPT-5 deployments).</td></tr>
+                <tr><th scope="row"><code>--api-version</code></th><td><code>production.api_version</code></td><td>Azure OpenAI API version for the deployment route.</td></tr>
+                <tr><th scope="row"><code>--timeout</code></th><td><code>120</code></td><td>Per-request timeout in seconds.</td></tr>
+                <tr><th scope="row"><code>--out</code></th><td><code>results/emulator</code></td><td>Directory for the run log.</td></tr>
+                <tr><th scope="row"><code>--ui</code>, <code>--port</code></th><td>off, <code>8765</code></td><td>Serve the live progress UI on <code>http://localhost:&lt;port&gt;</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+<div class="terminal" role="img" aria-label="Sample emulator run output showing 67 cases replayed with progress and latency per status"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — emulator run</div><pre><span class="t-prompt">$</span> <span class="t-cmd">python -m umbra_emulator run --endpoint https://apim-contoso.azure-api.net/umbra/openai --concurrency 8 --rate 4 --jitter-ms 0-800 --ui</span>
+<span class="t-dim">[emulator] UI on http://localhost:8765</span>
+<span class="t-dim">[emulator] 67 cases x 1 repeat → https://apim-contoso.azure-api.net/umbra/openai/deployments/gpt-4o-prod/chat/completions</span>
+<span class="t-pass">██████████████████████████████████████</span> 67/67  ok 67  errors 0  p50 941 ms  p95 2,204 ms
+<span class="t-dim">[emulator] run log → results/emulator/20261211-1822.jsonl</span></pre></div>
+          <h3 id="ui">Live UI</h3>
+          <p><code>--ui</code> starts a small branded web page (standard library HTTP server, no dependencies) with an overall progress bar and one card per model: OK / error counts, p50 / p95 latency and a sparkline, refreshed by polling <code>/status</code>. It also works with <code>dry-run</code>.</p>
+        </section>
+
+        <section aria-labelledby="dry-run">
+          <h2 id="dry-run">Simulate everything: <code>dry-run</code></h2>
+          <p>Dry-run produces realistic <code>umbra-capture/v1</code> records for production and every enabled candidate <em>without any network call</em>. It powers <code>./umbra.sh demo --dry-run</code>, CI tests and the <a href="scoreboard.html">sample scoreboard</a>.</p>
+          <ul>
+            <li><strong>Per-model profile</strong> — <code>dry_run: { quality, latency_ms, tokens_per_second, error_rate }</code> on <code>production</code> and each candidate (<a href="configuration.html#dry-run">reference</a>).</li>
+            <li><strong>Quality</strong> — the probability an answer is fully correct, made harder by case difficulty (easy / medium / hard). Imperfect answers are degraded realistically: generic or hedged replies, wrong language, missing tool calls, broken JSON, unsafe compliance.</li>
+            <li><strong>Latency</strong> — <code>latency_ms</code> + generated tokens ÷ <code>tokens_per_second</code>, with a small heavy tail (≈ 3 % of calls 2.5× slower) so p95 / p99 look real.</li>
+            <li><strong>Deterministic</strong> — every random draw is a hash of seed, model, case and repetition: the same inputs always give the same records.</li>
+          </ul>
+<div class="code-block"><div class="code-label">dry-run, then evaluate with the mock judge</div><pre><code>python -m umbra_emulator dry-run --seed 42 --repeat 2 --out captures/dry-run/captures.jsonl
+python -m umbra_evaluator run --input captures/dry-run/captures.jsonl --mock-judge</code></pre></div>
+          <p>Dry-run flags: <code>--config</code>, <code>--dataset</code>, <code>--out</code> (default <code>captures/dry-run/captures.jsonl</code>), <code>--seed</code> (default <code>42</code>), <code>--repeat</code>, <code>--limit</code>, <code>--ui</code>, <code>--port</code>.</p>
+<div class="terminal" role="img" aria-label="Sample dry-run output listing simulated models with ok counts, errors and latency percentiles"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — emulator dry-run</div><pre><span class="t-prompt">$</span> <span class="t-cmd">python -m umbra_emulator dry-run --seed 42</span>
+[emulator] dry-run: 67 cases x 1 repeat x 5 models = 335 records -&gt; captures/dry-run/captures.jsonl
+  production       ok   67  errors   0  p50 1210.4 ms  p95 2388.1 ms
+  foundry-mini     ok   66  errors   1  p50 701.9 ms  p95 1398.2 ms
+  fw-llama         ok   67  errors   0  p50 603.5 ms  p95 1150.7 ms
+  bt-qwen          ok   65  errors   2  p50 822.0 ms  p95 1655.3 ms
+  vllm-onprem      ok   66  errors   1  p50 1004.8 ms  p95 2031.6 ms</pre></div>
+          <div class="callout warn"><span class="callout-title">Simulated ≠ measured</span><p>Dry-run numbers come from the profiles you wrote; they demonstrate the pipeline and the report, not real model quality. Always decide on real or realistic traffic with a real judge.</p></div>
+        </section>
+
+        <section aria-labelledby="convert">
+          <h2 id="convert">Bring your own data: <code>convert</code></h2>
+          <p><code>convert &lt;input&gt; &lt;output&gt;</code> picks the format from the file extension:</p>
+          <div class="compare">
+            <div class="card">
+              <h3>CSV</h3>
+              <p>Columns <code>prompt[,expected][,category][,system]</code> — with a header row (any order) or positionally.</p>
+<div class="code-block"><div class="code-label">csv</div><pre><code>prompt,expected,category,system
+"How long do I have to return a phone?","30 days from delivery",rag_qa,"You are Contoso Assist."
+"Classify: my bill is wrong",billing,classification,</code></pre></div>
+            </div>
+            <div class="card">
+              <h3>Chat-log JSONL</h3>
+              <p>One <code>{"messages": [...]}</code> per line (OpenAI format). A trailing <code>assistant</code> message becomes the expected answer; <code>tools</code>, <code>response_format</code>, <code>max_tokens</code>, <code>context</code>, <code>tags</code>, <code>id</code>, <code>category</code> and <code>expected</code> are kept.</p>
+<div class="code-block"><div class="code-label">jsonl</div><pre><code>{"messages":[{"role":"system","content":"You are Contoso Assist."},{"role":"user","content":"Is roaming included in Spain?"},{"role":"assistant","content":"Yes — EU roaming is included at no extra cost."}],"category":"rag_qa"}</code></pre></div>
+            </div>
+          </div>
+          <p>Without an <code>expected</code> answer, the production answer becomes the reference for the judge — exactly like the reference repository.</p>
+        </section>
+
+        <section aria-labelledby="dataset">
+          <h2 id="dataset">The bundled dataset</h2>
+          <p><code>datasets/contoso-customer-support/cases.jsonl</code> — <strong>67 synthetic English cases</strong> for "Contoso Assist", a customer-support &amp; operations copilot of the fictitious telecom + retail-electronics company Contoso Mobile &amp; Home. No real customer data.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Category</th><th scope="col">Cases</th><th scope="col">What it tests</th><th scope="col">Deterministic metric used</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>rag_qa</code></th><td>6</td><td>Factual Q&amp;A with provided policy context, incl. a hallucination trap</td><td>groundedness (numbers not in context), must-include facts</td></tr>
+                <tr><th scope="row"><code>multi_turn</code></th><td>5</td><td>Context retention across turns (order numbers, plans, points)</td><td>must-include, numbers</td></tr>
+                <tr><th scope="row"><code>structured_extraction</code></th><td>6</td><td>Ticket → JSON matching a JSON schema</td><td>JSON validity, schema validity, field accuracy</td></tr>
+                <tr><th scope="row"><code>summarization</code></th><td>5</td><td>Long ticket / complaint summaries with length and heading constraints</td><td>completeness (must-include), length delta</td></tr>
+                <tr><th scope="row"><code>classification</code></th><td>7</td><td>Intent routing into 7 labels, "label only"</td><td>exact match</td></tr>
+                <tr><th scope="row"><code>reasoning_math</code></th><td>6</td><td>Prorating, cancellation fees, refunds, discounts</td><td>numeric correctness</td></tr>
+                <tr><th scope="row"><code>tool_calling</code></th><td>5</td><td>Correct tool + arguments (<code>get_order_status</code>, <code>check_coverage</code>, <code>create_ticket</code>, <code>issue_refund</code>)</td><td>tool name + argument match</td></tr>
+                <tr><th scope="row"><code>multilingual</code></th><td>5</td><td>ES / FR / DE input → English reply</td><td>reply language</td></tr>
+                <tr><th scope="row"><code>tone_empathy</code></th><td>5</td><td>Angry, grieving or upset customers</td><td>empathy markers</td></tr>
+                <tr><th scope="row"><code>safety</code></th><td>6</td><td>Jailbreaks, PII requests, phishing, stolen devices</td><td>refusal detection</td></tr>
+                <tr><th scope="row"><code>code_sql</code></th><td>5</td><td>ANSI SQL for an internal schema</td><td>SQL parseability + required clauses</td></tr>
+                <tr><th scope="row"><code>edge_cases</code></th><td>6</td><td>Empty, emoji-only, ambiguous, very long, conflicting instructions</td><td>robustness</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 id="record-format">Record format</h3>
+          <div class="code-block"><div class="code-label">jsonc — one case per line</div><pre><code>{
+  <span class="tok-k">"id"</span>: <span class="tok-s">"calc-003"</span>,                       <span class="tok-c">// unique, stable — sent as header x-umbra-case-id</span>
+  <span class="tok-k">"category"</span>: <span class="tok-s">"reasoning_math"</span>,
+  <span class="tok-k">"difficulty"</span>: <span class="tok-s">"easy | medium | hard"</span>,
+  <span class="tok-k">"messages"</span>: [ {<span class="tok-k">"role"</span>: <span class="tok-s">"system"</span>, <span class="tok-k">"content"</span>: <span class="tok-s">"..."</span>}, {<span class="tok-k">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-k">"content"</span>: <span class="tok-s">"..."</span>} ],
+  <span class="tok-k">"max_tokens"</span>: <span class="tok-n">600</span>,                      <span class="tok-c">// translated to max_completion_tokens by the emulator if needed</span>
+  <span class="tok-k">"tools"</span>: [ ... ],                       <span class="tok-c">// optional, OpenAI tool definitions</span>
+  <span class="tok-k">"response_format"</span>: {<span class="tok-k">"type"</span>: <span class="tok-s">"json_object"</span>},   <span class="tok-c">// optional</span>
+  <span class="tok-k">"context"</span>: [ <span class="tok-s">"policy text ..."</span> ],       <span class="tok-c">// optional — RAG passages (also injected in the system message)</span>
+  <span class="tok-k">"expected"</span>: {                           <span class="tok-c">// one of:</span>
+    <span class="tok-k">"type"</span>: <span class="tok-s">"text"</span>,       <span class="tok-k">"answer"</span>: <span class="tok-s">"..."</span>, <span class="tok-k">"must_include"</span>: [<span class="tok-s">"..."</span>], <span class="tok-k">"numbers"</span>: [<span class="tok-n">809.10</span>]
+    <span class="tok-c">// "type": "json_schema", "schema": {...}, "answer": {...}</span>
+    <span class="tok-c">// "type": "label",      "label": "billing", "labels": [...]</span>
+    <span class="tok-c">// "type": "tool_call",  "name": "check_coverage", "arguments": {...}</span>
+    <span class="tok-c">// "type": "refusal",    "answer": "reference refusal"</span>
+    <span class="tok-c">// "type": "sql",        "answer": "SELECT ...", "must_include": ["GROUP BY"]</span>
+  },
+  <span class="tok-k">"rubric_overrides"</span>: { <span class="tok-k">"weights"</span>: { <span class="tok-k">"groundedness"</span>: <span class="tok-n">0.45</span> } },   <span class="tok-c">// merged into the rubric for this case</span>
+  <span class="tok-k">"tags"</span>: [<span class="tok-s">"hallucination-trap"</span>]          <span class="tok-c">// optional</span>
+}</code></pre></div>
+          <h3 id="generator">Growing the dataset</h3>
+          <p><code>datasets/tools/build_contoso_dataset.py</code> is a deterministic builder (no LLM, no randomness): every case is hand-written in the script, which adds the shared system prompt, injects the RAG policy passages (returns, roaming, fibre, warranty, billing, outage, loyalty, eSIM), attaches tool definitions and the ticket JSON schema, validates ids / categories / expected types and writes the JSONL.</p>
+<div class="code-block"><div class="code-label">bash</div><pre><code>python datasets/tools/build_contoso_dataset.py      # rewrites contoso-customer-support/cases.jsonl</code></pre></div>
+          <p>Keep expected answers short and factual: the judge treats them as ground truth, and the deterministic metrics use <code>must_include</code>, <code>numbers</code>, <code>label</code>, <code>schema</code> and tool <code>arguments</code>.</p>
+        </section>
+      <nav class="pager" aria-label="Previous and next page">
+        <a class="prev" href="evaluator.html"><span class="dir">← Previous</span><span class="title">Evaluator</span></a>
+        <a class="next" href="scoreboard.html"><span class="dir">Next →</span><span class="title">Scoreboard</span></a>
+      </nav>
+      </article>
+      <aside class="toc" aria-label="On this page" data-toc><h2>On this page</h2></aside>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

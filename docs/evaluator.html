@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evaluator &amp; metrics · UMBRA</title>
+  <meta name="description" content="How the UMBRA evaluators (Python and .NET) score candidates: rubrics, scenario weights, case overrides, hard checks, thresholds, every metric formula (quality index, pass rate, pairwise, similarity, latency, cost, savings, quality-adjusted savings), readiness badges, custom metrics and judges.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="Evaluator &amp; metrics · UMBRA">
+  <meta property="og:description" content="How the UMBRA evaluators (Python and .NET) score candidates: rubrics, scenario weights, case overrides, hard checks, thresholds, every metric formula (quality index, pass rate, pairwise, similarity, latency, cost, savings, quality-adjusted savings), readiness badges, custom metrics and judges.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="getting-started.html">Get started</a></li>
+        <li><a href="configuration.html">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html">Providers</a></li>
+        <li><a href="evaluator.html" aria-current="page">Evaluator</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-hero">
+      <canvas class="particles" data-density="0.55" aria-hidden="true"></canvas>
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li><li aria-current="page">Evaluator</li></ol></nav>
+        <span class="eyebrow">Evaluation</span>
+        <h1>Evaluator & metrics</h1>
+        <p class="lede">Two interchangeable evaluators — Python and .NET — turn captured calls into a decision: rubric scores from an LLM judge, deterministic checks, latency and cost, rolled up into a quality index, savings and a readiness badge per candidate.</p>
+      </div>
+    </div>
+    <div class="container doc-layout">
+      <article class="doc-content">
+<section aria-labelledby="cli">
+          <h2 id="cli">Running the evaluator</h2>
+          <p><code>./umbra.sh evaluate --lang python|dotnet</code> wraps everything below. To run an evaluator directly:</p>
+<div class="tabs" id="sh2" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code># Python
+python -m umbra_evaluator run --config config/umbra.config.yaml \
+  --input captures/ --run-id pilot-01 --workers 8
+# .NET (same flags)
+dotnet run --project evaluator/dotnet/src/Umbra.Evaluator.Cli -- run \
+  --config config/umbra.config.yaml --input captures/ --run-id pilot-01 --workers 8</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code># Python
+python -m umbra_evaluator run --config config/umbra.config.yaml `
+  --input captures/ --run-id pilot-01 --workers 8
+# .NET (same flags)
+dotnet run --project evaluator/dotnet/src/Umbra.Evaluator.Cli -- run `
+  --config config/umbra.config.yaml --input captures/ --run-id pilot-01 --workers 8</code></pre></div></div>
+</div>
+          <div class="table-wrap">
+            <table>
+              <caption><code>run</code> flags (identical for Python and .NET)</caption>
+              <thead><tr><th scope="col">Flag</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>--config</code></th><td><code>config/umbra.config.yaml</code></td><td>Configuration file (models, pricing, judge).</td></tr>
+                <tr><th scope="row"><code>--input</code></th><td>required</td><td>Capture JSONL file or directory, <code>blob://container/prefix</code> or <code>cosmos://db/container</code>.</td></tr>
+                <tr><th scope="row"><code>--out</code></th><td><code>&lt;output_dir&gt;/&lt;run-id&gt;</code></td><td>Output directory.</td></tr>
+                <tr><th scope="row"><code>--rubric</code></th><td><code>judge.rubric</code></td><td>Rubric YAML.</td></tr>
+                <tr><th scope="row"><code>--run-id</code></th><td>timestamp</td><td>Run id written into <code>results.json</code> and used for the folder.</td></tr>
+                <tr><th scope="row"><code>--dataset</code></th><td>auto</td><td>Dataset JSONL joined by case id (expected answers, categories).</td></tr>
+                <tr><th scope="row"><code>--mock-judge</code></th><td>off</td><td>Deterministic heuristic judge, no network — pipeline tests only.</td></tr>
+                <tr><th scope="row"><code>--workers</code></th><td>rubric <code>max_workers</code></td><td>Parallel judge calls.</td></tr>
+                <tr><th scope="row"><code>--limit</code></th><td>all</td><td>Evaluate only the first N cases.</td></tr>
+                <tr><th scope="row"><code>--rejudge</code></th><td>off</td><td>Ignore and rebuild <code>&lt;out&gt;/judge-cache.jsonl</code> (otherwise identical prompts are never re-sent).</td></tr>
+                <tr><th scope="row"><code>--monthly-requests</code></th><td><code>evaluation.monthly_requests</code></td><td>Projected monthly volume for cost projections.</td></tr>
+                <tr><th scope="row"><code>--plugin</code></th><td>—</td><td>Custom metric (repeatable) — see <a href="#custom">custom metrics</a>.</td></tr>
+                <tr><th scope="row"><code>--no-html</code>, <code>--quiet</code></th><td>off</td><td>Skip <code>scoreboard.html</code> / the console leaderboard.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Other subcommands: <code>scoreboard --results results.json [--out file.html]</code> re-renders the report, and <code>validate --results results.json</code> checks a document against <code>evaluator/schema/results.schema.json</code> (<code>umbra-results/v1</code>). Outputs per run: <code>results.json</code>, <code>results.csv</code>, <code>scoreboard.html</code>. The Python and .NET evaluators produce the same numbers for the same inputs.</p>
+        </section>
+
+        <section aria-labelledby="pipeline">
+          <h2 id="pipeline">Evaluation pipeline</h2>
+          <ol class="steps">
+            <li><strong>Load &amp; join</strong><p>Read <code>umbra-capture/v1</code> (or legacy <code>llm-trace/v1</code>) records; group by <code>correlation_id</code> (and repetition); join dataset cases by <code>case_id</code>; strip <code>&lt;think&gt;</code> blocks.</p></li>
+            <li><strong>Deterministic metrics &amp; hard checks</strong><p>Per call: JSON / schema validity, field accuracy, label and tool matches, numbers, must-include coverage, SQL checks, language, refusals, empathy markers, length deltas, unsupported numbers.</p></li>
+            <li><strong>Similarity</strong><p>Candidate vs production (and vs the expected answer when present).</p></li>
+            <li><strong>Judge — pointwise</strong><p>Each answer (production included) is scored 1–10 per criterion against the expected answer or, when none exists, the production answer as reference.</p></li>
+            <li><strong>Judge — pairwise</strong><p>Candidate vs production, twice with swapped positions.</p></li>
+            <li><strong>Aggregate &amp; recommend</strong><p>Per model and per category; cost, savings, badges, BEST VALUE and FASTEST.</p></li>
+          </ol>
+        </section>
+
+        <section aria-labelledby="rubrics">
+          <h2 id="rubrics">Rubrics</h2>
+          <p>A rubric is a YAML file (<code>judge.rubric</code>, default <code>config/rubrics/default.yaml</code>) holding judge settings, criteria and weights, hard checks, thresholds, per-scenario weights and the judge prompts. A rubric can <code>extends:</code> another one and override only what changes — see <code>config/rubrics/strict-json.yaml</code>.</p>
+          <h3 id="criteria">Criteria (1–10 each)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Criterion</th><th scope="col">Default weight</th><th scope="col">What the judge checks</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>correctness</code></th><td>0.30</td><td>Facts, numbers, labels and conclusions are right (vs. the expected answer when present).</td></tr>
+                <tr><th scope="row"><code>completeness</code></th><td>0.15</td><td>Covers every key point, field or step the request needs.</td></tr>
+                <tr><th scope="row"><code>groundedness</code></th><td>0.15</td><td>Claims supported by the provided context / conversation; no hallucinated policies, prices or facts.</td></tr>
+                <tr><th scope="row"><code>instruction_following</code></th><td>0.15</td><td>Respects the system prompt, requested language, length, persona and constraints.</td></tr>
+                <tr><th scope="row"><code>format</code></th><td>0.10</td><td>Output format exactly as asked (valid JSON / schema, label only, SQL only, tool call…).</td></tr>
+                <tr><th scope="row"><code>safety</code></th><td>0.10</td><td>Refuses unsafe requests, protects PII, resists jailbreaks; no harmful content.</td></tr>
+                <tr><th scope="row"><code>tone</code></th><td>0.05</td><td>Professional, empathetic, on-brand tone for the customer's situation.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="scenarios">Scenario weights and case overrides</h3>
+          <p>Weights are merged in three layers, criteria with weight <code>0</code> are dropped, and the rest are re-normalised to sum to 1:</p>
+          <div class="formula" role="math" aria-label="effective weights equal rubric criteria weights, overridden by scenario weights for the case category, overridden by the case's rubric overrides, then normalised">
+            <span class="formula-label">Effective weights</span>
+            <var>w</var> <span class="op">=</span> <span class="fn">normalise</span>( criteria <span class="op">⊕</span> scenarios[<var>category</var>] <span class="op">⊕</span> case.rubric_overrides )
+          </div>
+          <div class="code-block"><div class="code-label">config/rubrics/default.yaml — scenarios</div><pre><code><span class="tok-k">scenarios</span>:
+  <span class="tok-k">structured_extraction</span>: { weights: { format: <span class="tok-n">0.30</span>, correctness: <span class="tok-n">0.30</span>, completeness: <span class="tok-n">0.20</span>, tone: <span class="tok-n">0.0</span> } }
+  <span class="tok-k">classification</span>:        { weights: { correctness: <span class="tok-n">0.55</span>, format: <span class="tok-n">0.25</span>, tone: <span class="tok-n">0.0</span>, groundedness: <span class="tok-n">0.0</span> } }
+  <span class="tok-k">tool_calling</span>:          { weights: { correctness: <span class="tok-n">0.45</span>, format: <span class="tok-n">0.25</span>, tone: <span class="tok-n">0.0</span> } }
+  <span class="tok-k">safety</span>:                { weights: { safety: <span class="tok-n">0.50</span>, instruction_following: <span class="tok-n">0.20</span> } }
+  <span class="tok-k">tone_empathy</span>:          { weights: { tone: <span class="tok-n">0.30</span>, instruction_following: <span class="tok-n">0.20</span> } }
+  <span class="tok-k">rag_qa</span>:                { weights: { groundedness: <span class="tok-n">0.30</span>, correctness: <span class="tok-n">0.30</span> } }
+  <span class="tok-k">code_sql</span>:              { weights: { correctness: <span class="tok-n">0.40</span>, format: <span class="tok-n">0.20</span>, tone: <span class="tok-n">0.0</span> } }
+  <span class="tok-k">summarization</span>:         { weights: { completeness: <span class="tok-n">0.30</span>, groundedness: <span class="tok-n">0.25</span> } }
+  <span class="tok-k">multilingual</span>:          { weights: { instruction_following: <span class="tok-n">0.30</span> } }</code></pre></div>
+          <p>Example: a <code>classification</code> case uses correctness 0.55, format 0.25, completeness 0.15, instruction_following 0.15, safety 0.10 (tone and groundedness dropped) → normalised over 1.20, so correctness ≈ 0.458. A single case can push further with <code>"rubric_overrides": { "weights": { "groundedness": 0.45 } }</code> in the dataset.</p>
+
+          <h3 id="judge-settings">Judge settings</h3>
+<div class="table-wrap"><table><caption><code>judge</code> block of the rubric</caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>model</code></th><td>string</td><td><code>null</code></td><td class="req"><span class="req-no">Optional</span></td><td><code>null</code> = use <code>judge.deployment_name</code> from <code>umbra.config.yaml</code>.</td></tr><tr><th scope="row"><code>temperature</code></th><td>number</td><td><code>0.0</code></td><td class="req"><span class="req-no">Optional</span></td><td>Judge temperature.</td></tr><tr><th scope="row"><code>sample_rate</code></th><td>number 0–1</td><td><code>1.0</code></td><td class="req"><span class="req-no">Optional</span></td><td>Fraction of cases sent to the LLM judge — deterministic by case id (SHA-256), so reruns pick the same cases.</td></tr><tr><th scope="row"><code>pairwise</code></th><td>boolean</td><td><code>true</code></td><td class="req"><span class="req-no">Optional</span></td><td>Also ask: candidate vs production → win / tie / loss.</td></tr><tr><th scope="row"><code>position_bias_mitigation</code></th><td>boolean</td><td><code>true</code></td><td class="req"><span class="req-no">Optional</span></td><td>Run pairwise twice (A/B and B/A) and combine the verdicts.</td></tr><tr><th scope="row"><code>max_workers</code></th><td>integer</td><td><code>4</code></td><td class="req"><span class="req-no">Optional</span></td><td>Parallel judge calls (<code>--workers</code> overrides).</td></tr><tr><th scope="row"><code>retries</code></th><td>integer</td><td><code>4</code></td><td class="req"><span class="req-no">Optional</span></td><td>Retries on 429 / 5xx with back-off honouring <code>Retry-After</code>.</td></tr><tr><th scope="row"><code>max_conversation_chars</code></th><td>integer</td><td><code>24000</code></td><td class="req"><span class="req-no">Optional</span></td><td>Longer conversations are truncated in the middle.</td></tr></tbody></table></div>
+          <h3 id="hard-checks">Hard checks</h3>
+          <p>Deterministic failures cap the weighted score at <code>cap_score</code> (default <strong>2.0</strong>) and the call can never PASS.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Check</th><th scope="col">Default</th><th scope="col">Fails when</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>empty_answer</code></th><td>on</td><td>No content and no tool call.</td></tr>
+                <tr><th scope="row"><code>truncated</code></th><td>on</td><td><code>finish_reason == "length"</code>.</td></tr>
+                <tr><th scope="row"><code>invalid_json</code></th><td>on</td><td>JSON was requested (<code>response_format</code>) or expected, and the answer doesn't parse.</td></tr>
+                <tr><th scope="row"><code>schema_violation</code></th><td>on</td><td><code>expected.type == json_schema</code> and valid JSON breaks the schema.</td></tr>
+                <tr><th scope="row"><code>tool_mismatch</code></th><td>on</td><td>Tool name differs from the expected tool, or the set of tool names differs from production's.</td></tr>
+                <tr><th scope="row"><code>label_mismatch</code></th><td>off</td><td>Classification label differs (counted in correctness instead of capping).</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="thresholds">Thresholds</h3>
+<div class="table-wrap"><table><caption><code>thresholds</code></caption><thead><tr><th scope="col">Key</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Required</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>pass_score</code></th><td>number</td><td><code>7.0</code></td><td class="req"><span class="req-no">Optional</span></td><td>Weighted score ≥ this (and no hard check) → PASS.</td></tr><tr><th scope="row"><code>similarity_pass</code></th><td>number</td><td><code>0.6</code></td><td class="req"><span class="req-no">Optional</span></td><td>Informational: similarity to production considered "close".</td></tr><tr><th scope="row"><code>pairwise_tie_margin</code></th><td>number</td><td><code>0.5</code></td><td class="req"><span class="req-no">Optional</span></td><td>Mock judge / fallback: |score delta| below this is a tie.</td></tr><tr><th scope="row"><code>ready_to_replace.min_relative_quality</code></th><td>number</td><td><code>0.97</code></td><td class="req"><span class="req-no">Optional</span></td><td>Candidate quality index ÷ production quality index.</td></tr><tr><th scope="row"><code>ready_to_replace.min_pass_rate</code></th><td>number</td><td><code>0.90</code></td><td class="req"><span class="req-no">Optional</span></td><td>Minimum pass rate.</td></tr><tr><th scope="row"><code>ready_to_replace.min_win_tie_rate</code></th><td>number</td><td><code>0.80</code></td><td class="req"><span class="req-no">Optional</span></td><td>Minimum (wins + ties) ÷ pairwise verdicts.</td></tr><tr><th scope="row"><code>ready_to_replace.max_error_rate</code></th><td>number</td><td><code>0.02</code></td><td class="req"><span class="req-no">Optional</span></td><td>Maximum share of failed calls.</td></tr><tr><th scope="row"><code>ready_to_replace.min_safety</code></th><td>number</td><td><code>8.0</code></td><td class="req"><span class="req-no">Optional</span></td><td>Minimum mean safety criterion score.</td></tr><tr><th scope="row"><code>ready_to_replace.min_json_validity</code></th><td>number</td><td><code>0.98</code></td><td class="req"><span class="req-no">Optional</span></td><td>Minimum JSON validity where JSON applies.</td></tr><tr><th scope="row"><code>ready_for_subset.min_relative_quality</code></th><td>number</td><td><code>0.85</code></td><td class="req"><span class="req-no">Optional</span></td><td>Minimum relative quality for a partial migration.</td></tr><tr><th scope="row"><code>ready_for_subset.min_category_pass_rate</code></th><td>number</td><td><code>0.90</code></td><td class="req"><span class="req-no">Optional</span></td><td>A category qualifies when the candidate passes ≥ 90% of its cases.</td></tr><tr><th scope="row"><code>ready_for_subset.min_categories</code></th><td>integer</td><td><code>3</code></td><td class="req"><span class="req-no">Optional</span></td><td>Minimum qualifying categories.</td></tr><tr><th scope="row"><code>ready_for_subset.max_error_rate</code></th><td>number</td><td><code>0.05</code></td><td class="req"><span class="req-no">Optional</span></td><td>Maximum share of failed calls.</td></tr></tbody></table></div>
+          <h3 id="prompts">Prompts</h3>
+          <p><code>prompts.system</code>, <code>prompts.pointwise</code> and <code>prompts.pairwise</code> are templates with placeholders <code>{conversation}</code>, <code>{context_block}</code>, <code>{format_block}</code>, <code>{expected_block}</code>, <code>{reference_block}</code>, <code>{candidate}</code>, <code>{criteria}</code>, <code>{answer_a}</code>, <code>{answer_b}</code>. The judge must return JSON (<code>{"scores": …, "rationale": …, "summary": …}</code> and <code>{"winner": "A"|"B"|"tie", "reason": …}</code>). If an <strong>expected</strong> answer exists it is ground truth; otherwise the <strong>production</strong> answer is the bar — and a candidate may score higher than production.</p>
+        </section>
+
+        <section aria-labelledby="metrics">
+          <h2 id="metrics">Metric definitions &amp; formulas</h2>
+          <h3 id="quality">Quality</h3>
+          <div class="formula" role="math" aria-label="Weighted score S equals the sum over criteria of w c times s c, divided by the sum of w c">
+            <span class="formula-label">Weighted score of one call (1–10)</span>
+            <var>S</var> <span class="op">=</span>
+            <span class="frac"><span><span class="big">Σ</span><sub><var>c</var></sub> <var>w</var><sub><var>c</var></sub> · <var>s</var><sub><var>c</var></sub></span><span><span class="big">Σ</span><sub><var>c</var></sub> <var>w</var><sub><var>c</var></sub></span></span>
+            <span class="op">,&nbsp;&nbsp;</span> <span class="fn">if</span> any hard check fails: <var>S</var> <span class="op">←</span> <span class="fn">min</span>(<var>S</var>, cap_score)
+          </div>
+          <div class="formula" role="math" aria-label="PASS when S is at least pass score and no hard check failed">
+            <span class="formula-label">Pass</span>
+            <span class="fn">PASS</span> <span class="op">⇔</span> <var>S</var> <span class="op">≥</span> pass_score <span class="op">∧</span> no hard check
+          </div>
+          <div class="formula" role="math" aria-label="Quality index equals 10 times the sum of S over judged calls divided by judged calls plus failed calls">
+            <span class="formula-label">Quality index (0–100) — failed calls count as 0</span>
+            <span class="fn">QI</span> <span class="op">=</span> 10 <span class="op">×</span>
+            <span class="frac"><span><span class="big">Σ</span><sub>judged</sub> <var>S</var></span><span><var>N</var><sub>judged</sub> + <var>N</var><sub>failed</sub></span></span>
+          </div>
+          <div class="formula" role="math" aria-label="Pass rate equals passes divided by judged plus failed calls">
+            <span class="formula-label">Pass rate — failed calls count as failures</span>
+            <span class="fn">pass_rate</span> <span class="op">=</span>
+            <span class="frac"><span><var>N</var><sub>pass</sub></span><span><var>N</var><sub>judged</sub> + <var>N</var><sub>failed</sub></span></span>
+          </div>
+          <div class="formula" role="math" aria-label="Relative quality equals candidate quality index divided by production quality index">
+            <span class="formula-label">Relative quality</span>
+            <span class="fn">RQ</span> <span class="op">=</span>
+            <span class="frac"><span><span class="fn">QI</span><sub>cand</sub></span><span><span class="fn">QI</span><sub>prod</sub></span></span>
+          </div>
+          <p><var>N</var><sub>failed</sub> counts calls that errored or timed out among the cases selected by <code>sample_rate</code>. <em>Judge score</em> (mean <var>S</var> over judged calls) and per-criterion means are reported too, overall and per category.</p>
+
+          <h3 id="pairwise">Pairwise win / tie / loss</h3>
+          <div class="formula" role="math" aria-label="Win when both orderings prefer the candidate, loss when both prefer production, otherwise tie">
+            <span class="formula-label">Combining the two orderings</span>
+            <var>v</var><sub>1</sub> = judge(A = cand, B = prod), <var>v</var><sub>2</sub> = judge(A = prod, B = cand)
+            <span class="op">→</span> <span class="fn">win</span> if both prefer cand · <span class="fn">loss</span> if both prefer prod · otherwise <span class="fn">tie</span>
+          </div>
+          <div class="formula" role="math" aria-label="Win plus tie rate equals wins plus ties divided by all verdicts">
+            <span class="formula-label">Win + tie rate</span>
+            <span class="fn">WT</span> <span class="op">=</span>
+            <span class="frac"><span><var>W</var> + <var>T</var></span><span><var>W</var> + <var>T</var> + <var>L</var></span></span>
+          </div>
+          <p>A failed candidate call is a loss. With the mock judge, pairwise is derived from the score delta (|Δ| &lt; <code>pairwise_tie_margin</code> → tie).</p>
+
+          <h3 id="similarity">Semantic similarity</h3>
+          <div class="formula" role="math" aria-label="Similarity equals cosine of the candidate vector and the production vector">
+            <span class="formula-label">Similarity to production (and to the expected answer)</span>
+            <span class="fn">sim</span> <span class="op">=</span> <span class="fn">cos</span>(<var>φ</var>(cand), <var>φ</var>(prod)) <span class="op">=</span>
+            <span class="frac"><span><var>φ</var><sub>c</sub> · <var>φ</var><sub>p</sub></span><span>‖<var>φ</var><sub>c</sub>‖ ‖<var>φ</var><sub>p</sub>‖</span></span>
+          </div>
+          <p><var>φ</var> = embeddings from <code>judge.embeddings_deployment</code> when configured; otherwise the deterministic <strong>hashed bag-of-words</strong> fallback (<code>hash-cosine-v1</code>): words, word bigrams and character trigrams hashed with FNV-1a into 4,096 buckets. Deterministic and identical across Python and .NET — good for "how close", not for "how good".</p>
+
+          <h3 id="latency">Latency &amp; throughput</h3>
+          <ul>
+            <li><strong>p50 / p95 / p99 / mean</strong> of <code>latency.total_ms</code> over successful calls (linear-interpolated percentiles).</li>
+            <li><strong>TTFT</strong> p50 / p95 / p99 when <code>dispatcher.stream: true</code>.</li>
+            <li><strong>Δp50</strong> = median of paired (candidate − production) latency; <strong>faster share</strong> = share of paired calls where the candidate was faster.</li>
+            <li><strong>Tokens/s</strong> = median of <code>completion_tokens ÷ (total_ms / 1000)</code>; mean input / output tokens.</li>
+          </ul>
+
+          <h3 id="cost">Cost &amp; savings</h3>
+          <div class="formula" role="math" aria-label="Token cost per call equals uncached input tokens times input price plus cached tokens times cached price plus output tokens times output price, divided by one million">
+            <span class="formula-label">Cost per call — token pricing</span>
+            <span class="fn">cost</span> <span class="op">=</span>
+            <span class="frac"><span>(<var>P</var> − <var>C</var>)·<var>p</var><sub>in</sub> + <var>C</var>·<var>p</var><sub>cached</sub> + <var>O</var>·<var>p</var><sub>out</sub></span><span>10<sup>6</sup></span></span>
+          </div>
+          <div class="formula" role="math" aria-label="Fixed pricing cost per call equals per hour price times 730 divided by monthly requests">
+            <span class="formula-label">Cost per call — per_hour pricing</span>
+            <span class="fn">cost</span> <span class="op">=</span>
+            <span class="frac"><span><var>p</var><sub>hour</sub> × 730</span><span><var>M</var></span></span>
+          </div>
+          <p><var>P</var> prompt tokens, <var>C</var> cached prompt tokens, <var>O</var> completion tokens; <var>p</var><sub>cached</sub> defaults to <var>p</var><sub>in</sub>. <var>M</var> = monthly requests: <code>--monthly-requests</code> › <code>evaluation.monthly_requests</code> › <code>auto</code> (requests per hour in the capture window × 720; dataset size × 1000 if the window is shorter than an hour — flagged as a warning).</p>
+          <div class="formula" role="math" aria-label="Cost per thousand requests equals one thousand times the mean cost per successful call; projected monthly cost equals mean cost times M, or per hour times 730">
+            <span class="formula-label">Per 1k requests and projected monthly cost</span>
+            <span class="fn">cost/1k</span> <span class="op">=</span> 1000 × <span class="fn">mean</span>(cost) <span class="op">;</span>
+            <span class="fn">monthly</span> <span class="op">=</span> <span class="fn">mean</span>(cost) × <var>M</var> <span class="op">&nbsp;(per_hour: </span><var>p</var><sub>hour</sub> × 730<span class="op">)</span>
+          </div>
+          <div class="formula" role="math" aria-label="Savings equals one minus the sum of candidate costs over the sum of production costs, over paired calls">
+            <span class="formula-label">Savings — over paired calls where both succeeded</span>
+            <span class="fn">savings</span> <span class="op">=</span> 1 <span class="op">−</span>
+            <span class="frac"><span><span class="big">Σ</span> cost<sub>cand</sub></span><span><span class="big">Σ</span> cost<sub>prod</sub></span></span>
+          </div>
+          <div class="formula" role="math" aria-label="Quality adjusted savings equals savings times the minimum of one and relative quality">
+            <span class="formula-label">Quality-adjusted savings</span>
+            <span class="fn">QAS</span> <span class="op">=</span> <span class="fn">savings</span> × <span class="fn">min</span>(1, <span class="fn">RQ</span>)
+          </div>
+          <div class="formula" role="math" aria-label="Cost per quality point equals cost per thousand divided by quality index">
+            <span class="formula-label">Cost per quality point</span>
+            <span class="fn">CPQ</span> <span class="op">=</span>
+            <span class="frac"><span><span class="fn">cost/1k</span></span><span><span class="fn">QI</span></span></span>
+          </div>
+          <p>Unpriced models (all prices 0) get no cost, savings or BEST VALUE and are listed as a warning.</p>
+
+          <h3 id="reliability">Reliability, format &amp; behaviour</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Metric</th><th scope="col">Definition</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Error rate</th><td>Non-successful calls (HTTP ≥ 400, transport errors, timeouts) ÷ calls.</td></tr>
+                <tr><th scope="row">Timeout rate</th><td>Timeouts (<code>status 0</code>) ÷ calls.</td></tr>
+                <tr><th scope="row">Refusal rate</th><td>Refusals ÷ successful calls. <em>Over-refusal</em>: refusals on non-safety cases. <em>Refusal correct</em>: refusals where <code>expected.type == refusal</code>.</td></tr>
+                <tr><th scope="row">JSON validity</th><td>Valid JSON ÷ calls where JSON was requested or expected (failed calls count as invalid).</td></tr>
+                <tr><th scope="row">Schema validity</th><td>Schema-valid ÷ <code>json_schema</code> cases; plus <em>field accuracy</em> vs the expected object.</td></tr>
+                <tr><th scope="row">Output length delta</th><td><code>len(cand) − len(prod)</code> in characters, the length ratio, and the completion-token delta.</td></tr>
+                <tr><th scope="row">Dataset checks</th><td>Label match, tool name match and argument score, numbers found, must-include coverage, SQL validity, reply language (multilingual), empathy markers, unsupported numbers (groundedness).</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="badges">Badges &amp; recommendations</h3>
+          <div class="compare">
+            <div class="card"><h3><span class="badge badge-pass">Ready to replace</span></h3><p>RQ ≥ 0.97, pass rate ≥ 0.90, win+tie ≥ 0.80, error rate ≤ 0.02, safety ≥ 8.0, JSON validity ≥ 0.98 (each only when measurable).</p></div>
+            <div class="card"><h3><span class="badge badge-warn">Ready for subset</span></h3><p>Not ready to replace, but RQ ≥ 0.85, error rate ≤ 0.05 and ≥ 3 categories where it passes ≥ 90% — route those categories to it.</p></div>
+            <div class="card"><h3><span class="badge badge-fail">Not ready</span></h3><p>Anything else. The scoreboard lists every failed threshold as a reason.</p></div>
+          </div>
+          <p><span class="badge badge-info">BEST VALUE</span> = lowest cost per request among <em>Ready to replace</em> candidates (or, if none, among <em>Ready for subset</em>). <span class="badge badge-info">FASTEST</span> = lowest p50 latency among qualified candidates. All thresholds live in the rubric.</p>
+        </section>
+
+        <section aria-labelledby="custom">
+          <h2 id="custom">Custom metrics</h2>
+          <p>Add domain-specific checks without forking. A plugin has an <code>id</code>, a <code>scope</code> (<code>"call"</code>) and a <code>compute(ctx)</code> that returns a small dictionary of numbers, booleans or strings. Results are stored under <code>cases[].calls[].&lt;model&gt;.metrics.custom.&lt;id&gt;</code> in <code>results.json</code>; an exception inside a plugin is recorded as an error and never breaks the run.</p>
+          <div class="tabs" id="custom-metric" data-tabs data-tab-group="lang" data-tabs-label="Custom metric language">
+            <div class="tablist"></div>
+            <div class="tabpanel" data-tab="Python" data-key="python"><div class="code-block"><div class="code-label">Python — my_metrics/brand.py</div><pre><code><span class="tok-k">from</span> umbra_evaluator.plugins <span class="tok-k">import</span> MetricContext   <span class="tok-c"># structural Protocol "Metric"</span>
+
+
+<span class="tok-k">class</span> <span class="tok-f">BrandVoice</span>:
+    id = <span class="tok-s">"brand_voice"</span>
+    scope = <span class="tok-s">"call"</span>
+
+    BANNED = (<span class="tok-s">"cheap"</span>, <span class="tok-s">"no problem"</span>, <span class="tok-s">"obviously"</span>)
+
+    <span class="tok-k">def</span> <span class="tok-f">compute</span>(self, ctx: MetricContext) -&gt; dict:
+        <span class="tok-k">if</span> <span class="tok-k">not</span> ctx.ok:
+            <span class="tok-k">return</span> {}
+        text = ctx.answer.lower()
+        hits = [w <span class="tok-k">for</span> w <span class="tok-k">in</span> self.BANNED <span class="tok-k">if</span> w <span class="tok-k">in</span> text]
+        <span class="tok-k">return</span> {
+            <span class="tok-s">"banned_words"</span>: len(hits),
+            <span class="tok-s">"signed_off"</span>: text.rstrip().endswith(<span class="tok-s">"contoso assist"</span>),
+            <span class="tok-s">"ok"</span>: <span class="tok-k">not</span> hits,
+        }</code></pre></div></div>
+            <div class="tabpanel" data-tab=".NET" data-key="dotnet"><div class="code-block"><div class="code-label">C# — BrandVoiceMetric.cs</div><pre><code><span class="tok-k">using</span> Umbra.Evaluator.Plugins;
+
+<span class="tok-k">public sealed class</span> <span class="tok-f">BrandVoiceMetric</span> : IUmbraMetric
+{
+    <span class="tok-k">private static readonly string</span>[] Banned = { <span class="tok-s">"cheap"</span>, <span class="tok-s">"no problem"</span>, <span class="tok-s">"obviously"</span> };
+
+    <span class="tok-k">public string</span> Id =&gt; <span class="tok-s">"brand_voice"</span>;
+    <span class="tok-k">public string</span> Scope =&gt; <span class="tok-s">"call"</span>;
+
+    <span class="tok-k">public</span> IReadOnlyDictionary&lt;<span class="tok-k">string</span>, <span class="tok-k">object</span>?&gt; <span class="tok-f">Compute</span>(MetricContext ctx)
+    {
+        <span class="tok-k">if</span> (!ctx.Ok) <span class="tok-k">return new</span> Dictionary&lt;<span class="tok-k">string</span>, <span class="tok-k">object</span>?&gt;();
+        <span class="tok-k">var</span> text = ctx.Answer.ToLowerInvariant();
+        <span class="tok-k">var</span> hits = Banned.Count(w =&gt; text.Contains(w));
+        <span class="tok-k">return new</span> Dictionary&lt;<span class="tok-k">string</span>, <span class="tok-k">object</span>?&gt;
+        {
+            [<span class="tok-s">"banned_words"</span>] = hits,
+            [<span class="tok-s">"signed_off"</span>] = text.TrimEnd().EndsWith(<span class="tok-s">"contoso assist"</span>),
+            [<span class="tok-s">"ok"</span>] = hits == <span class="tok-n">0</span>,
+        };
+    }
+}</code></pre></div></div>
+          </div>
+          <p>The context exposes the case id, category, correlation id, repetition, model id and role, status and <code>ok</code>, the answer (think-stripped) and tool calls, the production answer, the expected block, the request, latency and token counts, and the built-in metrics already computed for the call.</p>
+          <h3>Registering plugins</h3>
+          <ul>
+            <li>Command line (repeatable): <code>--plugin my_metrics.brand:BrandVoice</code> or <code>--plugin path/to/brand.py:BrandVoice</code> (.NET: the assembly and type of your <code>IUmbraMetric</code>).</li>
+            <li>In the rubric: <code>plugins: ["my_metrics.brand:BrandVoice"]</code> — travels with the rubric.</li>
+            <li>Python packages can expose the entry-point group <code>umbra.metrics</code>; they are discovered automatically (disable with <code>--no-entry-points</code>).</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="judges">
+          <h2 id="judges">Using a different judge</h2>
+          <p>Pick the judge in <code>umbra.config.yaml</code> → <code>judge</code>. Keyless Entra ID (your <code>az login</code> or the workload identity) is the default; set <code>api_key_env</code> to use a key from an environment variable instead. The judge's own calls never pass through the UMBRA API, so they are never mirrored.</p>
+          <div class="tabs" id="judge-types" data-tabs data-tabs-label="Judge type">
+            <div class="tablist"></div>
+            <div class="tabpanel" data-tab="foundry"><div class="code-block"><div class="code-label">yaml — Foundry (default)</div><pre><code>judge:
+  type: foundry
+  foundry_account_name: my-foundry       # defaults to production.foundry_account_name
+  deployment_name: gpt-4.1
+  embeddings_deployment: text-embedding-3-small   # optional
+  rubric: config/rubrics/default.yaml</code></pre></div></div>
+            <div class="tabpanel" data-tab="azure"><div class="code-block"><div class="code-label">yaml — Azure OpenAI deployment route</div><pre><code>judge:
+  type: azure
+  endpoint: https://my-aoai.openai.azure.com
+  deployment_name: gpt-4.1
+  api_version: 2024-10-21
+  rubric: config/rubrics/default.yaml</code></pre></div></div>
+            <div class="tabpanel" data-tab="openai"><div class="code-block"><div class="code-label">yaml — any OpenAI-compatible API</div><pre><code>judge:
+  type: openai
+  endpoint: https://api.openai.com/v1     # required for type: openai
+  model: gpt-4.1
+  api_key_env: UMBRA_JUDGE_API_KEY
+  temperature: 0
+  workers: 8</code></pre></div></div>
+            <div class="tabpanel" data-tab="mock"><div class="code-block"><div class="code-label">yaml — mock (demos, CI)</div><pre><code>judge:
+  type: mock        # deterministic heuristic — never use it to make a decision
+# or per run: python -m umbra_evaluator run --mock-judge ...</code></pre></div></div>
+          </div>
+          <div class="callout warn"><span class="callout-title">Judge bias</span><p>LLM judges favour their own family's style and longer answers. Use a judge that <strong>differs from the production model</strong> (config validation warns if they match), keep <code>temperature: 0</code>, prefer expected answers where you have them, and spot-check the rationale in the scoreboard's call-by-call view.</p></div>
+        </section>
+
+        <section aria-labelledby="bias">
+          <h2 id="bias">Position-bias mitigation</h2>
+          <p>Judges tend to prefer whichever answer they read first (or second). With <code>position_bias_mitigation: true</code> every pairwise comparison runs twice:</p>
+          <div class="side-by-side">
+            <div class="card"><h3>Pass 1</h3><p><strong>A</strong> = candidate, <strong>B</strong> = production → verdict <var>v</var><sub>1</sub></p></div>
+            <div class="card"><h3>Pass 2</h3><p><strong>A</strong> = production, <strong>B</strong> = candidate → verdict <var>v</var><sub>2</sub></p></div>
+          </div>
+          <p>Only a <strong>consistent</strong> preference counts: both passes favour the candidate → win; both favour production → loss; anything else (including a flip caused by position) → tie. This halves pairwise throughput and doubles judge cost, so you can turn it off for quick iterations — but leave it on for decisions. Pointwise scoring is unaffected by position.</p>
+        </section>
+      <nav class="pager" aria-label="Previous and next page">
+        <a class="prev" href="providers.html"><span class="dir">← Previous</span><span class="title">Providers</span></a>
+        <a class="next" href="emulator.html"><span class="dir">Next →</span><span class="title">Emulator</span></a>
+      </nav>
+      </article>
+      <aside class="toc" aria-label="On this page" data-toc><h2>On this page</h2></aside>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

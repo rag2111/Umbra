@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security &amp; data · UMBRA</title>
+  <meta name="description" content="UMBRA security and data handling: prompts sent to third-party providers, EU Data Boundary, PII redaction, Key Vault secrets, managed identity, network isolation with private endpoints and APIM internal mode, cost guardrails and why shadow traffic never affects users.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="Security &amp; data · UMBRA">
+  <meta property="og:description" content="UMBRA security and data handling: prompts sent to third-party providers, EU Data Boundary, PII redaction, Key Vault secrets, managed identity, network isolation with private endpoints and APIM internal mode, cost guardrails and why shadow traffic never affects users.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="getting-started.html">Get started</a></li>
+        <li><a href="configuration.html">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html">Providers</a></li>
+        <li><a href="evaluator.html">Evaluator</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html" aria-current="page">Security</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-hero">
+      <canvas class="particles" data-density="0.55" aria-hidden="true"></canvas>
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li><li aria-current="page">Security</li></ol></nav>
+        <span class="eyebrow">Trust</span>
+        <h1>Security & data</h1>
+        <p class="lede">Shadow testing copies real user prompts. Here is exactly where they go, how secrets and identities are handled, how to keep it private and how to keep it cheap.</p>
+      </div>
+    </div>
+    <div class="container doc-layout">
+      <article class="doc-content">
+<section aria-labelledby="users">
+          <h2 id="users">Shadow never affects users</h2>
+          <div class="grid grid-3">
+            <div class="card"><h3>No synchronous hop</h3><p>The production call goes through APIM exactly as before. Capture uses <code>log-to-eventhub</code> (asynchronous) in the outbound section, so the response is never delayed by shadow work.</p></div>
+            <div class="card"><h3>Isolated failures</h3><p>Candidates are called by the dispatcher after the user is served. A slow, failing or rate-limited candidate only produces an error record. If the dispatcher stops, the backlog waits in Event Hubs until <code>retention_days</code>.</p></div>
+            <div class="card"><h3>Read-only on production</h3><p>The production deployment is looked up, never modified or recreated. In <code>existing</code> APIM mode only UMBRA objects are added; disabling is one switch: <code>apim.shadow.enabled: false</code>.</p></div>
+          </div>
+          <p>In <code>apim-fanout</code> mode, <code>send-one-way-request</code> is fire-and-forget as well, but it adds gateway load — size APIM accordingly.</p>
+        </section>
+
+        <section aria-labelledby="data">
+          <h2 id="data">Data handling</h2>
+          <div class="callout danger"><span class="callout-title">Prompts leave your tenant for third-party candidates</span><p>Fireworks (direct API) and Baseten candidates receive copies of real production prompts — which may include personal data, customer records or confidential business information — and process them under those providers' terms and regions. Self-hosted candidates receive them wherever you host them.</p></div>
+          <ol class="steps">
+            <li><strong>Get approval first</strong><p>Involve your data-protection officer / security team before mirroring real traffic to any provider outside your Azure tenant. Check the provider's data-retention, training-use and sub-processor terms.</p></li>
+            <li><strong>Or use synthetic data</strong><p>Start with the bundled synthetic dataset and the emulator, or your own sanitised test set (<code>emulator convert</code>). Shadow real traffic only to Azure-hosted candidates until approval is in place.</p></li>
+            <li><strong>Minimise</strong><p>Use <code>include_operations</code> to mirror only what you need, a low <code>sampling_percent</code>, <code>x-umbra-skip: true</code> on sensitive flows, and <code>redact_pii: true</code>.</p></li>
+            <li><strong>Mind the EU Data Boundary</strong><p>Fireworks models on Foundry are excluded from the EU Data Boundary, and direct third-party APIs are outside Microsoft's boundary commitments entirely. Preflight warns about both. Data Zone deployments keep processing within the zone.</p></li>
+            <li><strong>Retention</strong><p><code>capture.retention_days</code> bounds Event Hubs retention, blob lifecycle and Log Analytics retention. Delete <code>results/</code> folders and published scoreboards when the study ends.</p></li>
+          </ol>
+        </section>
+
+        <section aria-labelledby="pii">
+          <h2 id="pii">PII redaction</h2>
+          <p>With <code>apim.shadow.redact_pii: true</code>, the inbound fragment masks the <em>captured copy</em> of the request before it is logged — the production request is untouched:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Pattern</th><th scope="col">Replaced by</th></tr></thead>
+              <tbody>
+                <tr><td>E-mail addresses</td><td><code>[EMAIL]</code></td></tr>
+                <tr><td>13–19 digit card-like numbers (spaces / dashes allowed)</td><td><code>[CARD]</code></td></tr>
+                <tr><td>IBAN-like account numbers</td><td><code>[IBAN]</code></td></tr>
+                <tr><td>Phone numbers (international and local formats)</td><td><code>[PHONE]</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>This is pattern-based best-effort masking, not anonymisation: names, addresses, free-text identifiers and data inside images or tool arguments are not detected. Redacted prompts can also change model behaviour slightly (a candidate sees <code>[EMAIL]</code> where production saw an address), which the judge may notice. For stronger guarantees, use Azure AI Language PII detection upstream, or synthetic data.</p>
+        </section>
+
+        <section aria-labelledby="secrets">
+          <h2 id="secrets">Secrets in Key Vault</h2>
+          <ul>
+            <li>The config only ever contains <strong>secret names</strong> (<code>api_key_secret</code>, <code>auth.secret</code>), never values.</li>
+            <li>Terraform creates those secrets with the placeholder <code>REPLACE_ME</code> and ignores later value changes — real keys are set out-of-band (<code>az keyvault secret set</code>) and therefore never appear in Terraform state, plans or outputs.</li>
+            <li>No Terraform output contains a secret; <code>./umbra.sh env</code> writes references, not keys.</li>
+            <li>The dispatcher reads secrets at run time with its managed identity (<em>Key Vault Secrets User</em>, RBAC authorisation) and never logs them. In apim-fanout mode APIM uses Key Vault–backed named values.</li>
+            <li>Preflight and <code>check provider</code> fail while a secret is still <code>REPLACE_ME</code>.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="identity">
+          <h2 id="identity">Managed identity everywhere</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Identity</th><th scope="col">Needs</th><th scope="col">For</th></tr></thead>
+              <tbody>
+                <tr><td>APIM (system-assigned)</td><td>Cognitive Services User on the production (and Foundry candidate) accounts; Key Vault Secrets User (apim-fanout); Event Hubs Data Sender for the logger</td><td>Keyless production calls, candidate calls in apim-fanout, capture</td></tr>
+                <tr><td>Dispatcher</td><td>Event Hubs Data Receiver; Storage Blob Data Contributor / Cosmos / Table data roles on the results store; Cognitive Services User on Foundry candidate accounts; Key Vault Secrets User</td><td>Reading captures, calling candidates, writing results</td></tr>
+                <tr><td>Operator (you)</td><td>Read access to the results store; Cognitive Services User on the judge account</td><td><code>evaluate</code> with a keyless judge</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The <code>rbac</code> module assigns these roles with the narrowest scope (resource, not subscription). Foundry accounts can keep local (key) auth disabled.</p>
+        </section>
+
+        <section aria-labelledby="network">
+          <h2 id="network">Network isolation</h2>
+          <ul>
+            <li><strong>Private endpoints</strong> for Event Hubs, Storage / Cosmos, Key Vault and Foundry accounts, with private DNS zones; disable public network access once everything is wired.</li>
+            <li><strong>Dispatcher in a VNet</strong>: Function App (Flex Consumption) with VNet integration, or a Container Apps environment on your subnet — required to reach private endpoints and self-hosted candidates on private IPs.</li>
+            <li><strong>APIM internal mode</strong>: with an internal (or Premium / v2 VNet-injected) gateway, clients and the emulator must reach the gateway from inside the network; the gateway needs outbound access to Event Hubs (logger) and production. In apim-fanout mode, the gateway calls itself (<code>{{umbra-gateway-url}}</code>) — make sure that URL resolves internally.</li>
+            <li><strong>Egress control</strong>: third-party candidates (Fireworks, Baseten) need outbound HTTPS from the dispatcher; allow-list their hostnames on your firewall rather than opening all egress.</li>
+            <li><strong>Scoreboard hosting</strong>: Storage static websites are publicly reachable unless you restrict the account network; use a private endpoint or share the HTML through an access-controlled channel.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="cost">
+          <h2 id="cost">Cost guardrails</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Lever</th><th scope="col">Effect</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>apim.shadow.sampling_percent</code></th><td>The main lever: each candidate costs roughly <em>sampling % × production volume × candidate price</em>. Start at 1–10 % on busy APIs.</td></tr>
+                <tr><th scope="row"><code>include_operations</code>, <code>x-umbra-skip</code></th><td>Mirror only the operations and flows you are evaluating.</td></tr>
+                <tr><th scope="row">candidate <code>max_concurrency</code>, <code>retries</code>, <code>timeout_seconds</code></th><td>Caps parallel calls and retry amplification per provider; avoids 429 storms and runaway spend.</td></tr>
+                <tr><th scope="row"><code>enabled: false</code></th><td>Stop calling a candidate instantly after redeploying, without losing its config.</td></tr>
+                <tr><th scope="row">Judge <code>sample_rate</code>, <code>pairwise</code></th><td>Judge only a deterministic fraction of cases; pairwise with position swap doubles judge calls.</td></tr>
+                <tr><th scope="row">Budgets &amp; alerts</th><td>Put an Azure budget with alerts on the UMBRA resource group and provider-side spend limits on Fireworks / Baseten accounts.</td></tr>
+                <tr><th scope="row">Rate limits</th><td>Add <code>rate-limit-by-key</code> / <code>llm-token-limit</code> policies to the UMBRA API or the candidates API (apim-fanout) if the gateway is shared.</td></tr>
+                <tr><th scope="row"><code>capture.retention_days</code></th><td>Shorter retention = lower Event Hubs / storage / Log Analytics cost (and less data at rest).</td></tr>
+                <tr><th scope="row"><code>./umbra.sh destroy</code></th><td>Remove everything when the study ends; <code>apim.shadow.enabled: false</code> to pause.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="checklist">
+          <h2 id="checklist">Go-live checklist</h2>
+          <ul>
+            <li>☐ Data-handling approval for every non-Azure candidate (or synthetic data only)</li>
+            <li>☐ <code>redact_pii</code> decided; sensitive flows send <code>x-umbra-skip: true</code></li>
+            <li>☐ <code>sampling_percent</code> sized for budget; Azure budget alert in place</li>
+            <li>☐ All Key Vault secrets set (no <code>REPLACE_ME</code>); preflight green</li>
+            <li>☐ Private endpoints / VNet integration as required by policy</li>
+            <li>☐ Scoreboard access restricted; retention and clean-up date agreed</li>
+          </ul>
+        </section>
+      <nav class="pager" aria-label="Previous and next page">
+        <a class="prev" href="scoreboard.html"><span class="dir">← Previous</span><span class="title">Scoreboard</span></a>
+        <a class="next" href="faq.html"><span class="dir">Next →</span><span class="title">FAQ</span></a>
+      </nav>
+      </article>
+      <aside class="toc" aria-label="On this page" data-toc><h2>On this page</h2></aside>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

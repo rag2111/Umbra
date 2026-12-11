@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAQ · UMBRA</title>
+  <meta name="description" content="Frequently asked questions about UMBRA: user impact, latency, providers, streaming, cost, judges, existing APIM, data privacy, dry-run, and how to decide when a model is ready to replace production.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="FAQ · UMBRA">
+  <meta property="og:description" content="Frequently asked questions about UMBRA: user impact, latency, providers, streaming, cost, judges, existing APIM, data privacy, dry-run, and how to decide when a model is ready to replace production.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="getting-started.html">Get started</a></li>
+        <li><a href="configuration.html">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html">Providers</a></li>
+        <li><a href="evaluator.html">Evaluator</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="faq.html" aria-current="page">FAQ</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-hero">
+      <canvas class="particles" data-density="0.55" aria-hidden="true"></canvas>
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li><li aria-current="page">FAQ</li></ol></nav>
+        <span class="eyebrow">Help</span>
+        <h1>FAQ</h1>
+        <p class="lede">Short answers to the questions every model-migration study raises.</p>
+      </div>
+    </div>
+    <div class="container doc-layout no-toc">
+      <article class="doc-content">
+<h2 id="general">General</h2>
+        <details class="faq"><summary>What does “shadow testing” mean here?</summary><div><p>Real production requests are copied (“mirrored”) to one or more candidate models in the background. Users only ever see the production answer; the candidates' answers are stored and compared offline with an LLM judge and deterministic metrics.</p></div></details>
+        <details class="faq"><summary>Will my users notice anything — latency, errors, different answers?</summary><div><p>No. The production call path is unchanged and capture is asynchronous (<code>log-to-eventhub</code>). Candidate calls happen later, in the dispatcher. A failing candidate produces an error record, never a user-facing error. See <a href="security.html#users">Shadow never affects users</a>.</p></div></details>
+        <details class="faq"><summary>Do I need to change my application?</summary><div><p>Either point its base URL at the UMBRA API in APIM (same SDK, same deployment names), or — if it already calls an API in your APIM — add three <code>include-fragment</code> lines to that API's policy. No code change in the app itself. See <a href="getting-started.html#existing-api">Getting started</a>.</p></div></details>
+        <details class="faq"><summary>Why is it called UMBRA?</summary><div><p>The umbra is the darkest part of a shadow. UMBRA lives in your traffic's shadow: invisible to users, but it sees everything it needs.</p></div></details>
+
+        <h2 id="providers">Providers &amp; models</h2>
+        <details class="faq"><summary>Which providers are supported?</summary><div><p>Azure AI Foundry / Azure OpenAI, Fireworks AI (direct or on Foundry), Baseten (Model APIs or dedicated) and any OpenAI-compatible endpoint (vLLM, TGI, Ollama, SGLang…). See <a href="providers.html">Providers</a>.</p></div></details>
+        <details class="faq"><summary>How many candidates can I test at once?</summary><div><p>As many as you like; each one adds its own cost and rate-limit considerations. Disable one with <code>enabled: false</code> without deleting it.</p></div></details>
+        <details class="faq"><summary>Can the production model be outside Azure?</summary><div><p>Yes: <code>production.type: external</code> with a <code>base_url</code> and an optional Key Vault secret. APIM still fronts it, so capture works the same way.</p></div></details>
+        <details class="faq"><summary>Are streaming requests supported?</summary><div><p>Yes for production — streamed responses are passed through untouched; the capture record is logged without the response body, and the dispatcher re-runs the request against candidates anyway. Candidates are called non-streamed by default; set <code>dispatcher.stream: true</code> to stream them and measure time-to-first-token. The production answer used as reference must come from a non-streamed call (or an expected answer in the dataset).</p></div></details>
+        <details class="faq"><summary>Does it work for embeddings, images or the Responses API?</summary><div><p>UMBRA targets chat completions (<code>include_operations: [chat/completions]</code>). Other operations can be captured, but candidates, metrics and the judge are designed for chat-completions semantics.</p></div></details>
+
+        <h2 id="evaluation">Evaluation</h2>
+        <details class="faq"><summary>How is “quality” measured?</summary><div><p>A rubric of seven 1–10 criteria scored by an LLM judge, weighted per scenario, capped by deterministic hard checks, plus a position-swapped pairwise comparison with production. Failed calls count as zero / failures. Details and formulas on the <a href="evaluator.html">Evaluator</a> page.</p></div></details>
+        <details class="faq"><summary>Which judge should I use?</summary><div><p>A strong model that is <em>different</em> from the production model (to limit self-preference), at temperature 0. Foundry, Azure OpenAI and any OpenAI-compatible API work. The mock judge is only for demos and CI.</p></div></details>
+        <details class="faq"><summary>When is a candidate “ready to replace” production?</summary><div><p>When relative quality ≥ 0.97, pass rate ≥ 0.90, win+tie ≥ 0.80, error rate ≤ 2 %, safety ≥ 8 and JSON validity ≥ 0.98 (default rubric thresholds — tune them to your risk appetite). “Ready for subset” means good enough for at least three categories.</p></div></details>
+        <details class="faq"><summary>How many requests do I need?</summary><div><p>A few hundred paired calls spread across your main scenarios give a stable picture; the 67-case dataset is a quick sanity check. Look at per-category results — small categories are noisy.</p></div></details>
+        <details class="faq"><summary>Python or .NET evaluator?</summary><div><p>Whichever your team prefers to extend. Both read the same records, use the same rubric and produce identical <code>results.json</code>, CSV and scoreboard.</p></div></details>
+
+        <h2 id="cost-faq">Cost</h2>
+        <details class="faq"><summary>What does running UMBRA cost?</summary><div><p>Candidate tokens (the biggest item, controlled by <code>sampling_percent</code>), judge tokens, plus small fixed costs: Event Hubs, a Flex Consumption Function or Container Apps Job, storage, Key Vault and Log Analytics. A new APIM instance adds its SKU price.</p></div></details>
+        <details class="faq"><summary>How are savings computed for self-hosted GPUs?</summary><div><p>With <code>pricing: { per_hour }</code> the monthly cost is <code>per_hour × 730</code>, spread over your monthly request volume. Set <code>evaluation.monthly_requests</code> to your real volume — savings for fixed-cost hosting depend heavily on it.</p></div></details>
+
+        <h2 id="ops">Operations &amp; security</h2>
+        <details class="faq"><summary>Can I use my existing API Management?</summary><div><p>Yes — <code>apim.mode: existing</code>. Terraform looks it up and only adds UMBRA objects; <code>destroy</code> removes only those.</p></div></details>
+        <details class="faq"><summary>Is my data sent to third parties?</summary><div><p>Only if you configure third-party candidates (Fireworks, Baseten). Get approval or use synthetic data, consider <code>redact_pii</code>, and read <a href="security.html#data">Data handling</a>.</p></div></details>
+        <details class="faq"><summary>Can I try it without an Azure subscription?</summary><div><p>Yes: <code>./umbra.sh demo --dry-run</code> simulates every model from the <code>dry_run</code> profiles and produces a full scoreboard locally.</p></div></details>
+        <details class="faq"><summary>How do I stop it?</summary><div><p>Pause: <code>apim.shadow.enabled: false</code> + <code>./umbra.sh deploy</code>. Remove: <code>./umbra.sh destroy</code>.</p></div></details>
+        <details class="faq"><summary>How is UMBRA related to the reference repository?</summary><div><p>UMBRA generalises the ideas of a Fireworks-on-Foundry shadow-evaluation demo kit: the APIM fan-out mode, headers, provider-neutral body and trace format are kept (legacy header names and <code>llm-trace/v1</code> records are still accepted), and it adds any-provider dispatching, a richer judge and metrics, dual-language tooling and this documentation.</p></div></details>
+      <nav class="pager" aria-label="Previous and next page">
+        <a class="prev" href="security.html"><span class="dir">← Previous</span><span class="title">Security</span></a>
+        <a class="next" href="troubleshooting.html"><span class="dir">Next →</span><span class="title">Troubleshooting</span></a>
+      </nav>
+      </article>
+
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

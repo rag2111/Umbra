@@ -1,0 +1,16 @@
+# UMBRA - Terraform variables. Copy to terraform.tfvars only if you need to override the defaults.
+# Every deployment setting lives in config/umbra.config.yaml; Terraform only needs to know where that file is.
+
+# Path to the UMBRA configuration (relative paths are resolved from infra/terraform).
+config_path = "../../config/umbra.config.yaml"
+
+# Subscription to deploy to. null = umbra.subscription_id from the config, else ARM_SUBSCRIPTION_ID / az login default.
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# Pre-built Shadow Dispatcher package for dispatcher.hosting = function (zip of dispatcher/python with dependencies
+# vendored in .python_packages/lib/site-packages). null = Terraform does not deploy code; run the command printed in
+# the dispatcher_publish_command output instead.
+# dispatcher_package_path = "../../dist/umbra-dispatcher.zip"
+
+# Purge protection on the UMBRA Key Vault (off by default so test environments can be destroyed completely).
+# key_vault_purge_protection_enabled = false

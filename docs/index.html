@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UMBRA — Shadow-Test Open-Weight Models on Your Real AI Traffic</title>
+  <meta name="description" content="UMBRA mirrors real production LLM traffic from Azure API Management to open-weight candidate models on Foundry, Fireworks, Baseten or self-hosted endpoints, scores them with an LLM judge and deterministic metrics, and shows exactly what you would save — with zero user impact.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="UMBRA — Shadow-Test Open-Weight Models on Your Real AI Traffic">
+  <meta property="og:description" content="UMBRA mirrors real production LLM traffic from Azure API Management to open-weight candidate models on Foundry, Fireworks, Baseten or self-hosted endpoints, scores them with an LLM judge and deterministic metrics, and shows exactly what you would save — with zero user impact.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="getting-started.html">Get started</a></li>
+        <li><a href="configuration.html">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html">Providers</a></li>
+        <li><a href="evaluator.html">Evaluator</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+<section class="hero" aria-labelledby="hero-title">
+      <canvas class="particles" data-density="1" aria-hidden="true"></canvas>
+      <div class="container hero-inner">
+        <div class="hero-logo">
+          <img src="assets/umbra-logo-small.png" alt="UMBRA" width="520" height="126">
+        </div>
+        <p class="eyebrow">Open source · MIT · Azure-native</p>
+        <h1 id="hero-title">Shadow-Test Open-Weight Models on <span class="gradient-text">Your Real AI Traffic</span></h1>
+        <p class="lede">UMBRA silently mirrors a sample of your production LLM calls from Azure API Management to any number of candidate models — Foundry, Fireworks, Baseten or self-hosted — then scores every answer with an LLM judge and deterministic metrics. You find out which model can replace production, and what it saves, before a single user notices.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="getting-started.html">Get started</a>
+          <a class="btn btn-ghost" href="architecture.html">See it in motion</a>
+          <a class="btn btn-ghost" href="#quick-start">Try the no-Azure demo</a>
+        </div>
+        <ul class="hero-chips pill-list" aria-label="Highlights">
+          <li class="chip">Zero user impact</li>
+          <li class="chip">Any OpenAI-compatible provider</li>
+          <li class="chip">LLM judge + 20 metrics</li>
+          <li class="chip">Bash &amp; PowerShell</li>
+          <li class="chip">Python &amp; .NET</li>
+          <li class="chip">Terraform</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="value-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Why UMBRA</span>
+          <h2 id="value-title">Prove the switch on real traffic — not on a benchmark</h2>
+          <p>Public leaderboards don't know your prompts, your system messages, your JSON schemas or your tone of voice. UMBRA measures candidates on exactly the requests your users send.</p>
+        </div>
+        <div class="grid grid-4 value-grid">
+          <div class="card reveal">
+            <div class="stat gradient-text">0 ms</div>
+            <h3>Zero user impact</h3>
+            <p>Production answers flow straight back. Capture is fire-and-forget (<code>log-to-eventhub</code>); candidates are called asynchronously and a failing candidate can never touch a user response.</p>
+          </div>
+          <div class="card reveal">
+            <div class="stat gradient-text">N</div>
+            <h3>Any provider</h3>
+            <p>Azure AI Foundry, Fireworks AI (direct or on Foundry), Baseten, and anything OpenAI-compatible you host — vLLM, TGI, Ollama on AKS, Container Apps or on-prem. As many candidates as you like.</p>
+          </div>
+          <div class="card reveal">
+            <div class="stat gradient-text">7 + 1</div>
+            <h3>Judge + metrics</h3>
+            <p>A 7-criterion rubric (1–10), pairwise win/tie/loss against production with position-bias swap, hard checks, JSON/schema validity, similarity, latency p50/p95/p99 and TTFT.</p>
+          </div>
+          <div class="card reveal">
+            <div class="stat gradient-text">−% $</div>
+            <h3>Cost savings you can defend</h3>
+            <p>Per-token or per-hour pricing, projected monthly cost, savings over paired calls and <em>quality-adjusted</em> savings — with clear badges: Ready to replace, Ready for subset, Not ready.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">How it works</span>
+          <h2 id="how-title">Mirror → fan out → judge → decide</h2>
+          <p>Four stages, one YAML file (<code>config/umbra.config.yaml</code>) driving Terraform, the scripts, the dispatcher, the evaluators and the emulators.</p>
+        </div>
+        <ol class="grid grid-4 plain-list">
+          <li class="card reveal"><span class="badge badge-violet">1 · Mirror</span><h3 style="margin-top:.8rem">APIM captures</h3><p>Policy fragments sample production calls, normalise the body to a provider-neutral form, optionally redact PII and log the pair to Event Hubs.</p></li>
+          <li class="card reveal"><span class="badge badge-info">2 · Fan out</span><h3 style="margin-top:.8rem">Dispatcher replays</h3><p>An Azure Function (or Container Apps Job) calls every enabled candidate with timeouts, retries and per-provider concurrency limits.</p></li>
+          <li class="card reveal"><span class="badge badge-violet">3 · Judge</span><h3 style="margin-top:.8rem">Evaluator scores</h3><p>Python or .NET evaluator joins calls by correlation id, runs metrics and an LLM judge (pointwise + pairwise).</p></li>
+          <li class="card reveal"><span class="badge badge-pass">4 · Decide</span><h3 style="margin-top:.8rem">Scoreboard ranks</h3><p>A branded static report shows quality index, savings, latency and readiness badges — share it from a Storage static website.</p></li>
+        </ol>
+        <p style="text-align:center;margin-top:2rem"><a class="btn btn-ghost" href="architecture.html">Watch the animated architecture →</a></p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="features-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Features</span>
+          <h2 id="features-title">Everything you need for a model-migration study</h2>
+        </div>
+        <div class="grid grid-3">
+          <div class="card card-glow reveal">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h6M9 12l9-6M9 12h9M9 12l9 6"/></svg></div>
+            <h3>Two shadow modes</h3>
+            <p><code>eventhub</code> (default) for any provider with retries and concurrency control, or <code>apim-fanout</code> with <code>send-one-way-request</code> straight from the gateway.</p>
+          </div>
+          <div class="card card-glow reveal">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div>
+            <h3>Existing APIM friendly</h3>
+            <p><code>apim.mode: existing</code> only adds UMBRA objects (fragments, logger, named values, backends). Your APIs and production deployment are looked up, never recreated.</p>
+          </div>
+          <div class="card card-glow reveal">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z"/></svg></div>
+            <h3>Keyless by default</h3>
+            <p>Managed identity everywhere Azure supports it; third-party API keys live in Key Vault (Terraform writes placeholders only, never real secrets).</p>
+          </div>
+          <div class="card card-glow reveal">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13l4 4L20 5"/></svg></div>
+            <h3>Preflight checks</h3>
+            <p>Permissions, APIM, Foundry, regional quota, provider registration, Fireworks feature flag and provider model catalogs — coloured PASS / WARN / FAIL, <code>az</code> CLI only.</p>
+          </div>
+          <div class="card card-glow reveal">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg></div>
+            <h3>Rubric-driven judge</h3>
+            <p>Seven weighted criteria, per-scenario weight overrides, per-case overrides, hard-check score caps and configurable readiness thresholds in one YAML rubric.</p>
+          </div>
+          <div class="card card-glow reveal">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div>
+            <h3>Quality-adjusted savings</h3>
+            <p>Savings × min(1, relative quality) and cost per quality point stop a cheap-but-worse model from looking like a bargain.</p>
+          </div>
+          <div class="card card-glow reveal">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg></div>
+            <h3>Emulator + 67-case dataset</h3>
+            <p>Replay a synthetic customer-support dataset (12 categories) through APIM with concurrency, rate, jitter and repeat — or convert your own CSV / chat logs.</p>
+          </div>
+          <div class="card card-glow reveal">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-7M3 20h18"/></svg></div>
+            <h3>Shareable scoreboard</h3>
+            <p>One self-contained HTML report plus <code>results.json</code> (schema <code>umbra-results/v1</code>) and CSV — identical from the Python and .NET evaluators.</p>
+          </div>
+          <div class="card card-glow reveal">
+            <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></div>
+            <h3>Runs without Azure</h3>
+            <p><code>./umbra.sh demo --dry-run</code> simulates production and every candidate from per-model <code>dry_run</code> profiles, then produces a full scoreboard with a mock judge.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="quick-start" aria-labelledby="qs-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Quick start</span>
+          <h2 id="qs-title">Three commands to your first scoreboard</h2>
+          <p>Copy <code>config/umbra.config.example.yaml</code> to <code>config/umbra.config.yaml</code>, point it at your production deployment and candidates, then:</p>
+        </div>
+        <div class="grid grid-2" style="align-items:start">
+          <div class="quickstart">
+            <div class="qs-step reveal">
+              <span class="num" aria-hidden="true">1</span>
+              <div>
+                <h3>Check readiness</h3>
+                <p>Sign-in, roles, providers, APIM, Foundry, quota and candidate reachability.</p>
+                <div class="code-block"><pre><code>./umbra.sh preflight</code></pre></div>
+              </div>
+            </div>
+            <div class="qs-step reveal">
+              <span class="num" aria-hidden="true">2</span>
+              <div>
+                <h3>Deploy the shadow pipeline</h3>
+                <p>Terraform plan + apply for APIM objects, Event Hub, dispatcher, Key Vault, storage and observability.</p>
+                <div class="code-block"><pre><code>./umbra.sh deploy</code></pre></div>
+              </div>
+            </div>
+            <div class="qs-step reveal">
+              <span class="num" aria-hidden="true">3</span>
+              <div>
+                <h3>Evaluate</h3>
+                <p>Judge the captured traffic and generate <code>results/&lt;run-id&gt;/scoreboard.html</code>.</p>
+                <div class="code-block"><pre><code>./umbra.sh evaluate --lang python</code></pre></div>
+              </div>
+            </div>
+            <div class="callout tip reveal">
+              <span class="callout-title">No Azure subscription? Try the demo.</span>
+              <p>Simulates every endpoint from the <code>dry_run</code> profiles and builds a scoreboard locally in seconds.</p>
+              <div class="code-block"><pre><code>./umbra.sh demo --dry-run</code></pre></div>
+            </div>
+          </div>
+          <div class="terminal reveal" role="img" aria-label="Sample terminal output of umbra evaluate showing five models with quality, pass rate, latency, cost, savings and badges; fw-llama is ready to replace production and marked best value and fastest.">
+            <div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>umbra — evaluate</div>
+<pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh evaluate --lang python</span>
+<span class="t-head">UMBRA evaluate</span> <span class="t-dim">· run 20261211-1830 · 67 cases · judge gpt-4.1 (foundry)</span>
+<span class="t-info">INFO</span> joined 67 production calls with 268 candidate calls
+<span class="t-info">INFO</span> judging 335 answers + 268 pairwise (A/B + B/A) … done
+<span class="t-dim">MODEL          QUALITY  PASS   W/T   P50ms  $/1k   SAVE</span>
+production       88.4  91.0%    —     948  6.12     —
+foundry-mini     85.0  88.1%  81%     512  0.98   84%  <span class="t-warn">SUBSET</span>
+fw-llama         86.1  91.0%  84%     431  0.79   87%  <span class="t-pass">READY</span>
+bt-qwen          79.2  80.6%  70%     603  0.49   92%  <span class="t-fail">NOT READY</span>
+vllm-onprem      70.3  71.6%  55%     695  per_hour   <span class="t-fail">NOT READY</span>
+<span class="t-pass">PASS</span> <span class="t-best">BEST VALUE</span> fw-llama  <span class="t-best">FASTEST</span> fw-llama
+<span class="t-dim">→ results/20261211-1830/scoreboard.html</span></pre>
+          </div>
+        </div>
+        <p style="text-align:center;margin-top:2rem"><a class="btn btn-primary" href="scoreboard.html">Explore the sample scoreboard</a></p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="docs-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Documentation</span>
+          <h2 id="docs-title">Find your way around</h2>
+        </div>
+        <div class="grid grid-3">
+          <a class="card card-glow link-card reveal" href="architecture.html"><h3>Architecture</h3><p>Animated end-to-end flow, the two shadow modes, headers and record schemas.</p></a>
+          <a class="card card-glow link-card reveal" href="getting-started.html"><h3>Getting started</h3><p>Prerequisites, preflight, deploy on new or existing APIM, smoke test, evaluate, clean up.</p></a>
+          <a class="card card-glow link-card reveal" href="configuration.html"><h3>Configuration</h3><p>Every field of <code>umbra.config.yaml</code> with types, defaults and validation.</p></a>
+          <a class="card card-glow link-card reveal" href="scripts.html"><h3>Scripts &amp; CLI</h3><p>Every <code>umbra.sh</code> / <code>umbra.ps1</code> command side by side, flags, outputs, exit codes.</p></a>
+          <a class="card card-glow link-card reveal" href="providers.html"><h3>Providers</h3><p>Foundry, Fireworks, Baseten and self-hosted candidates; the OpenAI-compatible contract.</p></a>
+          <a class="card card-glow link-card reveal" href="evaluator.html"><h3>Evaluator &amp; metrics</h3><p>Rubrics, formulas, readiness thresholds, custom metrics and judges.</p></a>
+          <a class="card card-glow link-card reveal" href="emulator.html"><h3>Emulator &amp; dataset</h3><p>Replay traffic, dry-run without Azure, convert your own data, the 67-case dataset.</p></a>
+          <a class="card card-glow link-card reveal" href="scoreboard.html"><h3>Scoreboard</h3><p>Annotated walkthrough of the report with a live embedded sample.</p></a>
+          <a class="card card-glow link-card reveal" href="security.html"><h3>Security &amp; data</h3><p>Data handling, PII redaction, Key Vault, managed identity, network isolation, cost guardrails.</p></a>
+          <a class="card card-glow link-card reveal" href="faq.html"><h3>FAQ</h3><p>Short answers to the questions every migration study raises.</p></a>
+          <a class="card card-glow link-card reveal" href="troubleshooting.html"><h3>Troubleshooting</h3><p>429s, the 200 KB Event Hubs cap, missing identities, quota, feature registration and more.</p></a>
+          <a class="card card-glow link-card reveal" href="sample-scoreboard.html"><h3>Sample scoreboard</h3><p>Open the full-screen sample report generated from the synthetic dataset.</p></a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

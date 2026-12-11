@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting · UMBRA</title>
+  <meta name="description" content="Fix common UMBRA problems: 429s from providers, the APIM 200 KB Event Hubs cap and truncation, streaming, missing managed identity on an existing APIM, Key Vault REPLACE_ME placeholders, quota errors, Fireworks feature registration, judge bias, Terraform state and more.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="Troubleshooting · UMBRA">
+  <meta property="og:description" content="Fix common UMBRA problems: 429s from providers, the APIM 200 KB Event Hubs cap and truncation, streaming, missing managed identity on an existing APIM, Key Vault REPLACE_ME placeholders, quota errors, Fireworks feature registration, judge bias, Terraform state and more.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="getting-started.html">Get started</a></li>
+        <li><a href="configuration.html">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html">Providers</a></li>
+        <li><a href="evaluator.html">Evaluator</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-hero">
+      <canvas class="particles" data-density="0.55" aria-hidden="true"></canvas>
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li><li aria-current="page">Troubleshooting</li></ol></nav>
+        <span class="eyebrow">Help</span>
+        <h1>Troubleshooting</h1>
+        <p class="lede">Symptoms, causes and fixes for the issues you are most likely to meet. Start with <code>./umbra.sh preflight</code> — most problems show up there first.</p>
+      </div>
+    </div>
+    <div class="container doc-layout">
+      <article class="doc-content">
+<section aria-labelledby="providers-ts">
+          <h2 id="providers-ts">Providers &amp; candidates</h2>
+          <details class="ts" id="429"><summary>Many 429 (Too Many Requests) errors from a provider</summary><div>
+            <span class="ts-label">Cause</span><p>Fireworks serverless endpoints use adaptive rate limits, Baseten and Foundry deployments have TPM / RPM limits. Bursty mirrored traffic — or the emulator at high concurrency — exceeds them.</p>
+            <span class="ts-label">Fix</span>
+            <ul>
+              <li>Lower the candidate's <code>max_concurrency</code> (e.g. 2–4) and raise <code>retries</code> (back-off honours <code>Retry-After</code>).</li>
+              <li>Lower <code>apim.shadow.sampling_percent</code>, or for the emulator use <code>--rate</code> and <code>--jitter-ms 0-800</code>.</li>
+              <li>Increase Foundry capacity (<code>capacity</code>) or ask the provider for higher limits.</li>
+              <li>In <code>apim-fanout</code> mode there are no retries — switch to <code>eventhub</code> mode.</li>
+            </ul>
+            <p>Failed calls count against pass rate and error rate, so a rate-limited candidate looks worse than it is — fix the limits before drawing conclusions.</p>
+          </div></details>
+          <details class="ts" id="placeholder"><summary>401 / 403 from Fireworks, Baseten or a self-hosted candidate — secret is <code>REPLACE_ME</code></summary><div>
+            <span class="ts-label">Cause</span><p>Terraform creates Key Vault secrets with the placeholder <code>REPLACE_ME</code> so real keys never land in state. The real value was never set (or was set in the wrong vault / name).</p>
+            <span class="ts-label">Fix</span>
+<div class="code-block"><div class="code-label">bash</div><pre><code>az keyvault secret set --vault-name &lt;kv-umbra-dev&gt; --name fireworks-api-key --file ./fw.key --encoding utf-8
+./umbra.sh check provider --provider fireworks</code></pre></div>
+            <p>Secret names must match <code>api_key_secret</code> / <code>auth.secret</code> exactly. For self-hosted endpoints also check <code>auth.header</code> and <code>auth.prefix</code> (e.g. <code>"Bearer "</code> with the trailing space).</p>
+          </div></details>
+          <details class="ts" id="400"><summary>400 Bad Request from a candidate (unsupported parameter)</summary><div>
+            <span class="ts-label">Cause</span><p>The provider rejects a field the production request contains (e.g. <code>parallel_tool_calls</code>, <code>logprobs</code>, <code>response_format</code> type <code>json_schema</code>, <code>seed</code>).</p>
+            <span class="ts-label">Fix</span><p>Add the field to that candidate's <code>drop_params</code>, or set a compatible value with <code>request_overrides</code>. The error text is stored in the record's <code>error</code> field and shown in the scoreboard drill-down.</p>
+          </div></details>
+          <details class="ts" id="truncated-candidate"><summary>Candidate answers are truncated (<code>finish_reason: length</code>)</summary><div>
+            <span class="ts-label">Cause</span><p>Reasoning models spend tokens thinking before answering; the production <code>max_tokens</code> is too small for them.</p>
+            <span class="ts-label">Fix</span><p>Set <code>min_max_tokens</code> (e.g. 2048) on that candidate. <code>&lt;think&gt;</code> blocks are stripped before judging.</p>
+          </div></details>
+          <details class="ts" id="fireworks-feature"><summary>Fireworks model on Foundry cannot be deployed — feature not registered</summary><div>
+            <span class="ts-label">Cause</span><p>Fireworks models on Foundry (<code>hosting: foundry</code>) require the subscription feature <code>Microsoft.CognitiveServices/Fireworks.EnableDeploy</code>.</p>
+            <span class="ts-label">Fix</span>
+<div class="tabs" id="sh32" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh provider register --provider fireworks --wait</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 provider register -Provider fireworks -Wait</code></pre></div></div>
+</div>
+            <p>Registration can take up to ~40 minutes; the command re-registers <code>Microsoft.CognitiveServices</code> afterwards. Also note that Fireworks on Foundry is excluded from the EU Data Boundary.</p>
+          </div></details>
+          <details class="ts" id="quota"><summary>Deployment fails with <code>InsufficientQuota</code> / quota exceeded</summary><div>
+            <span class="ts-label">Cause</span><p>A candidate with <code>create: true</code> requests more <code>capacity</code> than the region's SKU pool has free.</p>
+            <span class="ts-label">Fix</span><p>Run <code>./umbra.sh check quota --region &lt;region&gt;</code>, lower <code>capacity</code>, pick another SKU (<code>GlobalStandard</code> pools are usually larger) or region, or request more quota in the Foundry portal.</p>
+          </div></details>
+          <details class="ts" id="unpriced"><summary>Scoreboard says a model is “unpriced” and shows no savings</summary><div>
+            <p>All its prices are <code>0</code> (the example config leaves Baseten at 0 on purpose). Put your contracted per-token prices — or <code>per_hour</code> — in its <code>pricing</code> block and re-run <code>evaluate</code>; no new traffic is needed.</p>
+          </div></details>
+        </section>
+
+        <section aria-labelledby="capture-ts">
+          <h2 id="capture-ts">Capture &amp; APIM</h2>
+          <details class="ts" id="200kb"><summary>Requests are missing for long conversations — the 200 KB Event Hubs cap</summary><div>
+            <span class="ts-label">Cause</span><p>APIM's <code>log-to-eventhub</code> messages are capped at 200 KB. UMBRA truncates bodies to <code>apim.shadow.max_body_chars</code> (default 60,000 characters) and sets <code>request_truncated: true</code>. The dispatcher <strong>skips</strong> truncated requests (it cannot replay a partial conversation), so only the production record is stored.</p>
+            <span class="ts-label">Fix</span><p>Raise <code>max_body_chars</code> (max 180,000 — mind that JSON escaping and the response share the 200 KB budget), or evaluate long-context scenarios with the emulator against a dataset instead. The share of truncated requests is visible in the capture records.</p>
+          </div></details>
+          <details class="ts" id="nothing-captured"><summary>Nothing arrives in Event Hubs</summary><div>
+            <ul>
+              <li><code>apim.shadow.enabled</code> is <code>false</code>, or <code>sampling_percent</code> is 0 — check the named values <code>umbra-shadow-enabled</code> / <code>umbra-sampling-percent</code>.</li>
+              <li>The operation is not in <code>include_operations</code> (suffix match on the URL path, e.g. <code>chat/completions</code>).</li>
+              <li>The caller sends <code>x-umbra-skip: true</code>, or <code>x-umbra-kind</code> other than <code>production</code>.</li>
+              <li>On an existing API, the fragments are missing or <code>umbra-shadow-capture</code> sits after a policy that rewrites the body.</li>
+              <li>The APIM identity lacks <em>Azure Event Hubs Data Sender</em>, or the namespace has public access disabled without a private endpoint reachable from APIM.</li>
+            </ul>
+            <p>Send one request with <code>x-umbra-force: true</code> and use APIM's request trace to follow the fragments.</p>
+          </div></details>
+          <details class="ts" id="streaming"><summary>Streaming: production answers are empty in the scoreboard</summary><div>
+            <span class="ts-label">Cause</span><p>Streamed (SSE) production responses are passed through to the client untouched and logged <em>without body</em> — APIM cannot buffer the stream without affecting the user.</p>
+            <span class="ts-label">Fix</span><p>Candidates are still called and judged against the dataset's expected answers when available. For organic streamed traffic, judge against expected answers (emulator datasets) or capture a non-streamed sample. Use <code>dispatcher.stream: true</code> to measure candidate TTFT.</p>
+          </div></details>
+          <details class="ts" id="missing-mi"><summary>Existing APIM returns 401 / 500 from production after deploying — missing managed identity</summary><div>
+            <span class="ts-label">Cause</span><p>The UMBRA API authenticates to Foundry with <code>authentication-managed-identity</code>. Your existing APIM has no system-assigned identity, or it lacks <em>Cognitive Services User</em> on the production account.</p>
+            <span class="ts-label">Fix</span><p><code>./umbra.sh check apim</code> reports it; <code>deploy</code> enables the identity and assigns the role (role assignments can take a few minutes to propagate). If your organisation forbids Terraform changing the APIM resource, enable it yourself: <code>az apim update -n &lt;apim&gt; -g &lt;rg&gt; --set identity.type=SystemAssigned</code>.</p>
+          </div></details>
+          <details class="ts" id="backend-policy"><summary>APIM rejects the policy: only one policy allowed in <code>&lt;backend&gt;</code></summary><div>
+            <p>The latency timer (<code>umbraBackendStartTicks</code>) belongs at the end of <code>&lt;inbound&gt;</code>, never in <code>&lt;backend&gt;</code>. Compare your policy with <code>./umbra.sh policy render</code>.</p>
+          </div></details>
+          <details class="ts" id="latency-gateway"><summary>Latency numbers look too high / include the gateway</summary><div>
+            <p>If <code>umbraBackendStartTicks</code> is missing (e.g. on an existing API without the timer line), latency falls back to the total gateway time. Add the timer as the last inbound policy.</p>
+          </div></details>
+        </section>
+
+        <section aria-labelledby="judge-ts">
+          <h2 id="judge-ts">Judge &amp; evaluation</h2>
+          <details class="ts" id="judge-bias"><summary>Judge bias: scores look suspiciously favourable (or unfavourable)</summary><div>
+            <ul>
+              <li><strong>Self-preference:</strong> a judge from the same family as production favours production's style. Use a different judge model; <code>config validate</code> warns when they match.</li>
+              <li><strong>Position bias:</strong> keep <code>position_bias_mitigation: true</code> — inconsistent pairwise verdicts become ties.</li>
+              <li><strong>Verbosity bias:</strong> check the output length delta; the rubric asks to judge substance, not style.</li>
+              <li><strong>No ground truth:</strong> without expected answers, production is the bar and a better candidate may be under-rated. Add expected answers for critical scenarios.</li>
+              <li>Read the rationale in the call-by-call view and re-judge with <code>--rejudge</code> after changing the rubric.</li>
+            </ul>
+          </div></details>
+          <details class="ts" id="judge-429"><summary>Judge calls fail with 429 or the run is slow</summary><div>
+            <p>Lower <code>--workers</code>, raise the judge deployment's capacity, or set the rubric's <code>sample_rate</code> below 1. Judge responses are cached in <code>&lt;out&gt;/judge-cache.jsonl</code>, so re-running resumes instead of starting over.</p>
+          </div></details>
+          <details class="ts" id="no-pairs"><summary>Savings or pairwise are empty for a candidate</summary><div>
+            <p>Savings and Δp50 use <em>paired</em> calls where both production and the candidate succeeded. If the production answer is missing (streaming, truncation) or the candidate failed every call, there are no pairs. Check error rates and the capture records.</p>
+          </div></details>
+          <details class="ts" id="monthly"><summary>Projected monthly cost looks wrong</summary><div>
+            <p><code>monthly_requests: auto</code> extrapolates from the capture window; with a short window it falls back to dataset size × 1000 and warns. Sampled traffic also under-represents volume. Set <code>evaluation.monthly_requests</code> or <code>--monthly-requests</code> to your real volume.</p>
+          </div></details>
+        </section>
+
+        <section aria-labelledby="infra-ts">
+          <h2 id="infra-ts">Terraform &amp; scripts</h2>
+          <details class="ts" id="state"><summary>Terraform state: lost, locked or shared between people</summary><div>
+            <ul>
+              <li>By default state is local to <code>infra/terraform</code>. For teams, configure a remote <code>azurerm</code> backend (storage account with blob locking) before the first <code>deploy</code>.</li>
+              <li>A stale lock after an interrupted run: <code>terraform force-unlock &lt;lock-id&gt;</code> in <code>infra/terraform</code> — only when no other run is active.</li>
+              <li>Lost state with resources still deployed: re-import (<code>terraform import</code>) or delete the UMBRA resource group (only if <code>resource_group.create: true</code>) and existing-APIM UMBRA objects by name prefix.</li>
+              <li>State never contains provider secrets — only <code>REPLACE_ME</code> placeholders.</li>
+            </ul>
+          </div></details>
+          <details class="ts" id="softdelete"><summary>Redeploy fails because a Key Vault or Foundry name is “already in use”</summary><div>
+            <p>Both are soft-deleted on destroy. Use <code>./umbra.sh destroy --purge</code>, or purge manually (<code>az keyvault purge</code>, <code>az cognitiveservices account purge</code>), or change <code>umbra.environment</code> / <code>name_prefix</code>.</p>
+          </div></details>
+          <details class="ts" id="permissions"><summary>Role assignment fails with <code>AuthorizationFailed</code></summary><div>
+            <p>You need Owner, or Contributor + User Access Administrator (or Role Based Access Control Administrator) at the scopes UMBRA assigns roles on — including the production Foundry account's resource group. <code>./umbra.sh check permissions</code> shows what is missing.</p>
+          </div></details>
+          <details class="ts" id="yaml"><summary>Scripts misread the config (anchors, multi-line strings)</summary><div>
+            <p>The Bash / PowerShell scripts parse a YAML subset: block mappings, block lists, flow maps and flow lists. Anchors, aliases and multi-line scalars are not supported. <code>./umbra.sh config validate</code> reports the offending line.</p>
+          </div></details>
+          <details class="ts" id="exit2"><summary>A command exits with code 2</summary><div>
+            <p>Usage or prerequisite error: unknown flag, missing argument, or <code>az</code> not installed / not signed in. Run the command with <code>--help</code> and <code>az login</code>. Exit code 1 means a check or operation failed.</p>
+          </div></details>
+          <details class="ts" id="colours"><summary>Garbled colour codes in CI logs</summary><div>
+            <p>Use <code>--output json</code> for machine-readable output, or <code>--no-color</code> / the <code>NO_COLOR</code> environment variable to disable colours.</p>
+          </div></details>
+        </section>
+      <nav class="pager" aria-label="Previous and next page">
+        <a class="prev" href="faq.html"><span class="dir">← Previous</span><span class="title">FAQ</span></a>
+      </nav>
+      </article>
+      <aside class="toc" aria-label="On this page" data-toc><h2>On this page</h2></aside>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

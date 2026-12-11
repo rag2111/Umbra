@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Providers · UMBRA</title>
+  <meta name="description" content="Add candidate models to UMBRA: Azure AI Foundry with managed identity, Fireworks AI (direct API or Fireworks on Foundry), Baseten Model APIs and dedicated deployments, and self-hosted vLLM, TGI or Ollama — plus the OpenAI-compatible contract and body normalisation.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="Providers · UMBRA">
+  <meta property="og:description" content="Add candidate models to UMBRA: Azure AI Foundry with managed identity, Fireworks AI (direct API or Fireworks on Foundry), Baseten Model APIs and dedicated deployments, and self-hosted vLLM, TGI or Ollama — plus the OpenAI-compatible contract and body normalisation.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="getting-started.html">Get started</a></li>
+        <li><a href="configuration.html">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html" aria-current="page">Providers</a></li>
+        <li><a href="evaluator.html">Evaluator</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-hero">
+      <canvas class="particles" data-density="0.55" aria-hidden="true"></canvas>
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li><li aria-current="page">Providers</li></ol></nav>
+        <span class="eyebrow">Candidates</span>
+        <h1>Providers</h1>
+        <p class="lede">Any number of candidates, any mix of providers. Every candidate is called through the same OpenAI-compatible chat-completions contract, so adding one is a few lines of YAML.</p>
+      </div>
+    </div>
+    <div class="container doc-layout">
+      <article class="doc-content">
+<section aria-labelledby="matrix">
+          <h2 id="matrix">At a glance</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Type</th><th scope="col">Auth</th><th scope="col">Pricing</th><th scope="col">Shadow modes</th><th scope="col">Data leaves Azure?</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>foundry</code></th><td>Managed identity (default) or key</td><td>Per token</td><td>eventhub, apim-fanout</td><td>No <span class="muted">(within your Azure tenant)</span></td></tr>
+                <tr><th scope="row"><code>fireworks</code> · <code>hosting: direct</code></th><td>API key (Key Vault)</td><td>Per token</td><td>eventhub, apim-fanout</td><td><strong>Yes</strong> — Fireworks AI</td></tr>
+                <tr><th scope="row"><code>fireworks</code> · <code>hosting: foundry</code></th><td>Managed identity</td><td>Per token</td><td>eventhub, apim-fanout</td><td>Served via Foundry, <strong>outside the EU Data Boundary</strong></td></tr>
+                <tr><th scope="row"><code>baseten</code></th><td>API key (Key Vault)</td><td>Per token (Model APIs) or per hour (dedicated)</td><td>eventhub, apim-fanout</td><td><strong>Yes</strong> — Baseten</td></tr>
+                <tr><th scope="row"><code>selfhosted</code></th><td>Any header, or none</td><td>Per hour (or per token)</td><td>eventhub; apim-fanout if HTTPS-reachable from APIM</td><td>Depends where you host it</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout warn"><span class="callout-title">Third-party providers receive your prompts</span><p>Fireworks and Baseten candidates receive copies of real production prompts. Get approval from your data-protection owner first, or test with synthetic data (the bundled dataset) — see <a href="security.html#data">Security → Data handling</a>.</p></div>
+        </section>
+
+        <section aria-labelledby="foundry">
+          <h2 id="foundry">Azure AI Foundry</h2>
+          <p>Any deployment on an Azure AI Foundry (AIServices) or Azure OpenAI account — OpenAI, Microsoft, Mistral, Meta, DeepSeek, Fireworks and other catalog models.</p>
+          <h3>Keyless with managed identity</h3>
+          <p>By default (<code>auth: managed_identity</code>) the dispatcher's managed identity — and the APIM identity in apim-fanout mode — get <em>Cognitive Services User</em> on the account through the <code>rbac</code> module. No keys are created or stored. Use <code>auth: key</code> with <code>api_key_secret</code> only if local auth is enabled and you must use keys.</p>
+<div class="code-block"><div class="code-label">yaml — existing deployment</div><pre><code>candidates:
+  - id: foundry-mini
+    type: foundry
+    foundry_account_name: my-foundry
+    # foundry_resource_group: rg-ai-prod     # defaults to production.foundry_resource_group
+    deployment_name: gpt-4.1-mini
+    model_name: gpt-4.1-mini
+    pricing: { input_per_1m: 0.40, output_per_1m: 1.60, cached_input_per_1m: 0.10 }</code></pre></div>
+          <h3>Let Terraform create the deployment (<code>create: true</code>)</h3>
+          <p>Set <code>create: true</code> and describe the model. The <code>candidates</code> module creates the deployment on the account; <code>destroy</code> removes it again. You need free quota in the account's region for the SKU pool.</p>
+<div class="code-block"><div class="code-label">yaml — created by Terraform</div><pre><code>  - id: foundry-phi
+    type: foundry
+    foundry_account_name: my-foundry
+    deployment_name: umbra-phi-4
+    model_name: Phi-4
+    create: true
+    model_format: Microsoft            # OpenAI | Microsoft | Mistral AI | Fireworks | ...
+    model_version: "7"
+    sku: GlobalStandard                # Standard | GlobalStandard | DataZoneStandard | ProvisionedManaged ...
+    capacity: 50                       # thousands of TPM (PTUs for provisioned SKUs)
+    pricing: { input_per_1m: 0.125, output_per_1m: 0.50 }</code></pre></div>
+<div class="tabs" id="sh11" data-tabs data-tab-group="shell" data-tabs-label="Shell — check quota before deploying">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash — check quota before deploying</div><pre><code>./umbra.sh check quota --region swedencentral
+./umbra.sh check foundry</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell — check quota before deploying</div><pre><code>./umbra.ps1 check quota -Region swedencentral
+./umbra.ps1 check foundry</code></pre></div></div>
+</div>
+        </section>
+
+        <section aria-labelledby="fireworks">
+          <h2 id="fireworks">Fireworks AI</h2>
+          <div class="compare">
+            <div class="card">
+              <h3>Direct API <span class="badge badge-info">hosting: direct</span></h3>
+              <ul>
+                <li>Default. Calls <code>https://api.fireworks.ai/inference/v1</code> with a Fireworks API key stored in Key Vault.</li>
+                <li>Full serverless catalog, newest models first; pay Fireworks directly.</li>
+                <li>Prompts are processed by Fireworks AI under its terms and regions.</li>
+                <li>Serverless endpoints use adaptive rate limits — expect 429s under bursts; keep <code>max_concurrency</code> modest and <code>retries</code> ≥ 2.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>Fireworks on Foundry <span class="badge badge-violet">hosting: foundry</span></h3>
+              <ul>
+                <li>Fireworks catalog models deployed on your Foundry account; called keyless like any Foundry candidate; billed through Azure.</li>
+                <li>Requires the subscription feature <code>Fireworks.EnableDeploy</code>: <code>./umbra.sh provider register --provider fireworks --wait</code>.</li>
+                <li>Use <code>create: true</code> with <code>model_format: Fireworks</code> to let Terraform deploy it.</li>
+                <li><strong>EU Data Boundary:</strong> Fireworks models on Foundry are excluded from the EU Data Boundary — preflight warns about it.</li>
+              </ul>
+            </div>
+          </div>
+<div class="code-block"><div class="code-label">yaml — Fireworks direct</div><pre><code>  - id: fw-llama
+    type: fireworks
+    display_name: "Llama 3.3 70B (Fireworks)"
+    model: accounts/fireworks/models/llama-v3p3-70b-instruct
+    base_url: https://api.fireworks.ai/inference/v1
+    api_key_secret: fireworks-api-key        # Key Vault secret NAME, never the key
+    max_concurrency: 4
+    retries: 3
+    pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }</code></pre></div>
+<div class="code-block"><div class="code-label">yaml — Fireworks on Foundry</div><pre><code>  - id: fw-foundry-qwen
+    type: fireworks
+    hosting: foundry
+    foundry_account_name: my-foundry
+    deployment_name: fw-qwen3
+    model_name: &lt;Fireworks catalog model name&gt;
+    create: true
+    model_format: Fireworks
+    sku: GlobalStandard
+    capacity: 20
+    pricing: { input_per_1m: 0.0, output_per_1m: 0.0 }   # set your Azure price</code></pre></div>
+<div class="tabs" id="sh12" data-tabs data-tab-group="shell" data-tabs-label="Shell — find model ids and register the feature">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash — find model ids and register the feature</div><pre><code>./umbra.sh provider models --provider fireworks
+./umbra.sh provider register --provider fireworks --wait
+./umbra.sh check provider --provider fireworks</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell — find model ids and register the feature</div><pre><code>./umbra.ps1 provider models -Provider fireworks
+./umbra.ps1 provider register -Provider fireworks -Wait
+./umbra.ps1 check provider -Provider fireworks</code></pre></div></div>
+</div>
+        </section>
+
+        <section aria-labelledby="baseten">
+          <h2 id="baseten">Baseten</h2>
+          <div class="compare">
+            <div class="card">
+              <h3>Model APIs <span class="badge badge-info">shared · per token</span></h3>
+              <ul>
+                <li>Base URL <code>https://inference.baseten.co/v1</code>; <code>model</code> is the model slug from Baseten's library.</li>
+                <li>No infrastructure to manage; per-token pricing — use <code>input_per_1m</code> / <code>output_per_1m</code>.</li>
+                <li>Best for quick comparisons of popular open-weight models.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>Dedicated deployments <span class="badge badge-violet">your GPUs · per hour</span></h3>
+              <ul>
+                <li>Base URL <code>https://model-&lt;id&gt;.api.baseten.co/environments/production/sync/v1</code> (OpenAI-compatible engine such as vLLM / SGLang / TensorRT-LLM).</li>
+                <li>Fixed cost: use <code>pricing: { per_hour }</code> — UMBRA projects <code>per_hour × 730</code> per month.</li>
+                <li>Mind autoscaling and scale-to-zero: cold starts show up in p95/p99 latency.</li>
+              </ul>
+            </div>
+          </div>
+<div class="code-block"><div class="code-label">yaml — Baseten</div><pre><code>  - id: bt-qwen                               # Model APIs
+    type: baseten
+    model: &lt;baseten-model-id-or-slug&gt;
+    base_url: https://inference.baseten.co/v1
+    api_key_secret: baseten-api-key
+    pricing: { input_per_1m: 0.20, output_per_1m: 0.80 }
+
+  - id: bt-dedicated                          # dedicated deployment
+    type: baseten
+    model: my-finetuned-model
+    base_url: https://model-abcd1234.api.baseten.co/environments/production/sync/v1
+    api_key_secret: baseten-api-key
+    # auth: { header: Authorization, secret: baseten-api-key, prefix: "Api-Key " }   # if your endpoint expects Api-Key
+    pricing: { per_hour: 6.50 }</code></pre></div>
+          <p>By default the key is sent as <code>Authorization: Bearer &lt;key&gt;</code> (the OpenAI SDK convention, accepted by Baseten's OpenAI-compatible endpoints). Override with an <code>auth</code> object if needed.</p>
+        </section>
+
+        <section aria-labelledby="selfhosted">
+          <h2 id="selfhosted">Self-hosted</h2>
+          <p>Anything that speaks OpenAI chat completions: <strong>vLLM</strong> (<code>vllm serve &lt;model&gt; --api-key …</code>), <strong>Hugging Face TGI</strong> (Messages API), <strong>Ollama</strong> (<code>/v1</code> compatibility), SGLang, LM Studio, llama.cpp server — on <strong>AKS</strong>, <strong>Azure Container Apps</strong> (serverless GPU), VMs or on-premises.</p>
+          <div class="table-wrap">
+            <table>
+              <caption>Auth header options (<code>auth</code>)</caption>
+              <thead><tr><th scope="col">Server expects</th><th scope="col">Config</th></tr></thead>
+              <tbody>
+                <tr><td>Bearer token (vLLM <code>--api-key</code>, most gateways)</td><td><code>auth: { header: Authorization, secret: selfhosted-key, prefix: "Bearer " }</code></td></tr>
+                <tr><td>Azure-style key header</td><td><code>auth: { header: api-key, secret: selfhosted-key }</code></td></tr>
+                <tr><td>Custom header (API gateways, Kong, …)</td><td><code>auth: { header: x-api-key, secret: selfhosted-key }</code></td></tr>
+                <tr><td>No auth (private network only, e.g. Ollama)</td><td><code>auth: none</code> <span class="muted">or</span> <code>auth: { header: none }</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+<div class="code-block"><div class="code-label">yaml — vLLM on AKS</div><pre><code>  - id: vllm-onprem
+    type: selfhosted
+    display_name: "Mistral Small (vLLM, 1× A100)"
+    base_url: https://my-vllm.example.com/v1
+    model: mistral-small                      # the --served-model-name
+    auth:
+      header: Authorization
+      secret: selfhosted-key
+      prefix: "Bearer "
+    max_concurrency: 16
+    min_max_tokens: 256
+    drop_params: [parallel_tool_calls]        # if your server rejects it
+    pricing: { per_hour: 3.20 }               # 3.20 × 730 h = 2,336 / month</code></pre></div>
+          <div class="callout tip"><span class="callout-title">Network reachability</span><p>The dispatcher must reach <code>base_url</code>. For private endpoints, deploy the dispatcher with VNet integration (Function App) or into a VNet-integrated Container Apps environment, and use private DNS. In apim-fanout mode, APIM itself must reach it. See <a href="security.html#network">Network isolation</a>.</p></div>
+          <h3>Fixed-cost pricing</h3>
+          <p>With <code>per_hour</code>, the monthly cost is constant: <code>per_hour × 730</code>. Per-call cost — and therefore savings — depends on volume: <code>monthly cost ÷ monthly_requests</code>. Set <code>evaluation.monthly_requests</code> (or <code>--monthly-requests</code>) to your real volume; <code>auto</code> extrapolates from the captured traffic window — with sampled traffic, set the real volume explicitly. Details in <a href="evaluator.html#cost">cost metrics</a>.</p>
+        </section>
+
+        <section aria-labelledby="contract">
+          <h2 id="contract">The OpenAI-compatible contract</h2>
+          <p>Every candidate receives <code>POST {base_url}/chat/completions</code> (Foundry: the deployment route with <code>api-version</code>) with a JSON body built from the production request:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Request field</th><th scope="col">Handling</th></tr></thead>
+              <tbody>
+                <tr><td><code>model</code></td><td>Set to the candidate's <code>model</code> (or deployment name).</td></tr>
+                <tr><td><code>messages</code></td><td>Passed through; role <code>developer</code> → <code>system</code>.</td></tr>
+                <tr><td><code>max_tokens</code></td><td>From <code>max_tokens</code> or <code>max_completion_tokens</code>; raised to <code>min_max_tokens</code> when lower.</td></tr>
+                <tr><td><code>temperature</code>, <code>top_p</code>, <code>stop</code>, <code>seed</code>, <code>presence_penalty</code>, <code>frequency_penalty</code></td><td>Passed through unless listed in <code>drop_params</code> or overridden by <code>request_overrides</code>.</td></tr>
+                <tr><td><code>tools</code>, <code>tool_choice</code>, <code>parallel_tool_calls</code></td><td>Passed through (tool-calling cases compare tool names and arguments).</td></tr>
+                <tr><td><code>response_format</code></td><td>Passed through (<code>json_object</code> / <code>json_schema</code>); drop it for servers that don't support it and rely on the prompt.</td></tr>
+                <tr><td><code>stream</code></td><td>Removed; set to <code>true</code> by the dispatcher only when <code>dispatcher.stream: true</code> (TTFT measurement).</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Expected response: <code>choices[0].message.content</code> and/or <code>tool_calls</code>, <code>choices[0].finish_reason</code>, and <code>usage.prompt_tokens</code> / <code>completion_tokens</code> (optionally <code>prompt_tokens_details.cached_tokens</code>). Missing usage is estimated and flagged. Reasoning blocks such as <code>&lt;think&gt;…&lt;/think&gt;</code> are stripped before judging.</p>
+
+          <h3 id="normalisation">Body normalisation pipeline</h3>
+          <ol class="steps">
+            <li><strong>APIM inbound (all providers)</strong><p>Drop <code>stream</code>, <code>stream_options</code>, <code>store</code>, <code>metadata</code>, <code>service_tier</code>, <code>prediction</code>, <code>modalities</code>, <code>audio</code>, <code>data_sources</code>, <code>user_security_context</code>, <code>reasoning_effort</code>, <code>verbosity</code>, <code>prompt_cache_key</code>, <code>safety_identifier</code>, <code>web_search_options</code>, <code>logit_bias</code>; <code>max_completion_tokens</code> → <code>max_tokens</code>; <code>developer</code> → <code>system</code>; optional PII redaction; truncate at <code>max_body_chars</code>.</p></li>
+            <li><strong>Per candidate: <code>drop_params</code></strong><p>Remove extra fields this provider rejects (e.g. <code>logprobs</code>, <code>parallel_tool_calls</code>).</p></li>
+            <li><strong>Per candidate: <code>request_overrides</code></strong><p>Merge fixed values (e.g. <code>{ temperature: 0.2 }</code>, provider-specific knobs).</p></li>
+            <li><strong>Per candidate: <code>model</code> and <code>min_max_tokens</code></strong><p>Set the model id and raise <code>max_tokens</code> to the floor so reasoning models are not truncated.</p></li>
+            <li><strong>Auth</strong><p>Managed identity token, or the Key Vault secret in the configured header — never logged.</p></li>
+          </ol>
+        </section>
+
+        <section aria-labelledby="more">
+          <h2 id="more">Adding N more</h2>
+          <p>There is no limit on candidates beyond cost and provider rate limits. Use the interactive helper, then redeploy so APIM backends, Key Vault placeholders and dispatcher settings are updated:</p>
+<div class="tabs" id="sh13" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh candidates add
+./umbra.sh deploy
+./umbra.sh candidates test</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 candidates add
+./umbra.ps1 deploy
+./umbra.ps1 candidates test</code></pre></div></div>
+</div>
+          <p>To compare several variants of the same model (e.g. different <code>temperature</code> or system-prompt tweaks via <code>request_overrides</code>), add multiple candidates with the same endpoint and different ids.</p>
+        </section>
+      <nav class="pager" aria-label="Previous and next page">
+        <a class="prev" href="scripts.html"><span class="dir">← Previous</span><span class="title">Scripts</span></a>
+        <a class="next" href="evaluator.html"><span class="dir">Next →</span><span class="title">Evaluator</span></a>
+      </nav>
+      </article>
+      <aside class="toc" aria-label="On this page" data-toc><h2>On this page</h2></aside>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

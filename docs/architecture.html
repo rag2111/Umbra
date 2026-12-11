@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className = document.documentElement.className.replace("no-js", "js");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture · UMBRA</title>
+  <meta name="description" content="How UMBRA mirrors production LLM traffic in Azure API Management to candidate models: an animated flow diagram, the eventhub and apim-fanout shadow modes, headers, data flow and record schemas.">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#08080B">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UMBRA">
+  <meta property="og:title" content="Architecture · UMBRA">
+  <meta property="og:description" content="How UMBRA mirrors production LLM traffic in Azure API Management to candidate models: an animated flow diagram, the eventhub and apim-fanout shadow modes, headers, data flow and record schemas.">
+  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/umbra-mark.png">
+  <link rel="stylesheet" href="css/umbra.css">
+  <script src="js/umbra.js" defer></script>
+  <script src="js/architecture.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html" aria-label="UMBRA documentation home">
+        <img src="assets/umbra-logo-small.png" alt="UMBRA" width="140" height="34">
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="bars" aria-hidden="true"></span><span>Menu</span>
+      </button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <ul>
+        <li><a href="architecture.html" aria-current="page">Architecture</a></li>
+        <li><a href="getting-started.html">Get started</a></li>
+        <li><a href="configuration.html">Configuration</a></li>
+        <li><a href="scripts.html">Scripts</a></li>
+        <li><a href="providers.html">Providers</a></li>
+        <li><a href="evaluator.html">Evaluator</a></li>
+        <li><a href="emulator.html">Emulator</a></li>
+        <li><a href="scoreboard.html">Scoreboard</a></li>
+        <li><a href="security.html">Security</a></li>
+        <li><a href="faq.html">FAQ</a></li>
+        <li><a href="troubleshooting.html">Troubleshooting</a></li>
+        </ul>
+        <a class="nav-github btn btn-ghost btn-small" href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="page-hero">
+      <canvas class="particles" data-density="0.55" aria-hidden="true"></canvas>
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="index.html">Home</a></li><li aria-current="page">Architecture</li></ol></nav>
+        <span class="eyebrow">Architecture</span>
+        <h1>Architecture</h1>
+        <p class="lede">Production traffic keeps its exact path. UMBRA branches an asynchronous shadow copy to every candidate model, stores the answers and judges them offline. Press play, step through, or select any component.</p>
+      </div>
+    </div>
+    <div class="container doc-layout">
+      <article class="doc-content">
+<section aria-labelledby="diagram">
+          <h2 id="diagram" data-toc="Animated flow">Animated flow</h2>
+          <div class="arch-wrap">
+            <div>
+              <div class="arch-stage" id="arch-stage">
+                <noscript><p style="padding:1rem">The interactive diagram needs JavaScript. The same flow is described step by step in <a href="#walkthrough">the walkthrough below</a>.</p></noscript>
+                <div class="arch-controls" role="group" aria-label="Animation controls">
+                  <button class="btn btn-primary btn-small" id="arch-play" type="button" aria-pressed="false" aria-label="Play animation">▶ Play</button>
+                  <button class="btn btn-ghost btn-small" id="arch-prev" type="button" aria-label="Previous step">← Prev</button>
+                  <button class="btn btn-ghost btn-small" id="arch-next" type="button" aria-label="Next step">Next →</button>
+                  <button class="btn btn-ghost btn-small" id="arch-reset" type="button">↺ Reset</button>
+                  <span class="spacer"></span>
+                  <label for="arch-speed">Speed</label>
+                  <select id="arch-speed">
+                    <option value="0.5">0.5×</option>
+                    <option value="1" selected>1×</option>
+                    <option value="1.5">1.5×</option>
+                    <option value="2">2×</option>
+                  </select>
+                </div>
+                <div class="arch-caption" id="arch-caption" aria-live="polite"></div>
+                <div class="arch-progress" id="arch-progress" aria-hidden="true"></div>
+              </div>
+              <p class="muted" id="arch-motion-note" hidden><small>Your system asks for reduced motion, so packets don't move and autoplay is off. Use <strong>Prev</strong> / <strong>Next</strong> to step through the highlighted flow.</small></p>
+            </div>
+            <aside class="arch-panel" id="arch-panel" aria-live="polite" aria-label="Component details">
+              <span class="kind">Component details</span>
+              <h3>Select a component</h3>
+              <p>Hover, click or tab to any box in the diagram to see what it does, which config keys drive it and which Terraform module creates it.</p>
+              <ul>
+                <li><strong>Solid violet</strong> — the production request / response (synchronous)</li>
+                <li><strong>Dashed cyan</strong> — shadow copies (asynchronous)</li>
+                <li><strong>Dotted</strong> — offline evaluation</li>
+              </ul>
+            </aside>
+          </div>
+        </section>
+
+        <section aria-labelledby="walkthrough">
+          <h2 id="walkthrough">Step-by-step walkthrough</h2>
+          <ol class="steps">
+            <li><h3>Client → API Management</h3><p>Your application keeps its OpenAI / Azure OpenAI SDK and only changes the base URL to the UMBRA API (<code>https://&lt;gateway&gt;/umbra/openai/deployments/…</code>, path from <code>apim.api_path</code>). If you already route LLM calls through APIM, you can instead add three <code>include-fragment</code> lines to your existing API — see <a href="getting-started.html#deploy">Getting started</a>.</p></li>
+            <li><h3>Inbound: <code>umbra-shadow-capture</code></h3><p>Reads the body without consuming it (<code>preserveContent</code>), sets the correlation id, decides whether the call is mirrored (master switch → operation filter → <code>x-umbra-skip</code> / <code>x-umbra-force</code> → <code>sampling_percent</code>), and builds a provider-neutral copy of the body with optional PII redaction. The request then goes to production unchanged, authenticated with the APIM managed identity.</p></li>
+            <li><h3>Production answers the user</h3><p>The response is returned as is, plus an <code>x-umbra-correlation-id</code> header. Shadowing adds no synchronous hop.</p></li>
+            <li><h3>Outbound: <code>umbra-capture-log</code></h3><p>For sampled calls only, one JSON record (<code>umbra-request/v1</code>) is sent with <code>log-to-eventhub</code> — asynchronous, partition key = correlation id. On failures, <code>umbra-capture-error</code> logs from <code>on-error</code> so error rates are measured too.</p></li>
+            <li><h3>Event Hub → Shadow Dispatcher</h3><p>The <code>umbra-requests</code> hub triggers the dispatcher (Azure Functions Flex Consumption, or an event-driven Container Apps Job scaled by KEDA).</p></li>
+            <li><h3>Fan-out to candidates</h3><p>Each enabled candidate gets the normalised request (after its <code>drop_params</code>, <code>request_overrides</code> and <code>min_max_tokens</code>) in parallel, with per-call <code>timeout_seconds</code>, <code>retries</code> (exponential back-off honouring <code>Retry-After</code>) and per-candidate <code>max_concurrency</code>. With <code>dispatcher.stream: true</code> the call is streamed to measure time-to-first-token.</p></li>
+            <li><h3>Results store + Application Insights</h3><p>The dispatcher writes one <code>umbra-capture/v1</code> record per production and candidate call to Blob, Cosmos DB or Table storage (<code>capture.results_store</code>) and emits telemetry to Application Insights.</p></li>
+            <li><h3>Evaluator + LLM judge</h3><p>The Python or .NET evaluator joins records by correlation id, applies hard checks and deterministic metrics, asks the judge for rubric scores and a pairwise verdict vs production (run A/B and B/A), and computes cost, savings and readiness.</p></li>
+            <li><h3>Scoreboard</h3><p><code>results/&lt;run-id&gt;/</code> receives <code>results.json</code>, <code>results.csv</code> and <code>scoreboard.html</code>; <code>--publish</code> uploads the report to the Azure Storage static website created by the <code>scoreboard_hosting</code> module.</p></li>
+          </ol>
+        </section>
+
+        <section aria-labelledby="modes">
+          <h2 id="modes">The two shadow modes</h2>
+          <p>Choose with <code>apim.shadow.mode</code>. Capture, sampling, headers and record formats are identical; only <em>who calls the candidates</em> changes.</p>
+          <div class="compare">
+            <div class="card">
+              <h3><code>eventhub</code> <span class="badge badge-pass">default</span></h3>
+              <p>APIM logs the production pair to Event Hubs; the Shadow Dispatcher fans out.</p>
+              <ul>
+                <li>Works with <strong>every</strong> provider: Foundry, Fireworks direct, Baseten, self-hosted, external.</li>
+                <li>Per-provider retries, back-off, timeouts and <code>max_concurrency</code> — protects you from 429 storms.</li>
+                <li>Optional streaming to measure TTFT.</li>
+                <li>Replayable: requests stay in the hub for <code>retention_days</code>, so you can re-run candidates later.</li>
+                <li>Extra components: Event Hub namespace + dispatcher.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3><code>apim-fanout</code> <span class="badge badge-info">reference behaviour</span></h3>
+              <p>One <code>send-one-way-request</code> per candidate rendered into the inbound fragment, targeting the gateway's own <code>umbra-candidates</code> API (<code>{{umbra-gateway-url}}/…/&lt;candidate-id&gt;/chat/completions</code>).</p>
+              <ul>
+                <li>No dispatcher to run — everything happens inside APIM.</li>
+                <li>The self-call exists because <code>send-one-way-request</code> cannot capture responses: the <code>umbra-candidates</code> API logs them with <code>umbra-capture-log</code>.</li>
+                <li>Foundry / HTTPS candidates reachable from APIM only; no retries, no concurrency control, never streamed.</li>
+                <li>Adds gateway load (N extra requests per sampled call) — watch APIM capacity.</li>
+              </ul>
+            </div>
+          </div>
+          <p>Render and inspect the exact policy XML for either mode with <code>./umbra.sh policy render --mode eventhub|apim-fanout</code>.</p>
+        </section>
+
+        <section aria-labelledby="headers">
+          <h2 id="headers">Headers</h2>
+          <div class="header-seq">
+            <div class="row"><code>x-umbra-correlation-id</code><span>Joins the production call with every candidate call. Taken from the request when supplied, otherwise the APIM request id; always returned on the production response.</span></div>
+            <div class="row"><code>x-umbra-case-id</code><span>Dataset case id (e.g. <code>calc-003</code>) set by the emulator so the evaluator can use the expected answer. Empty for organic traffic. Legacy name <code>x-eval-item-id</code> is honoured.</span></div>
+            <div class="row"><code>x-umbra-skip: true|1</code><span>Never mirror this call (judge calls, health checks, sensitive flows). Legacy <code>x-shadow-skip</code> is honoured.</span></div>
+            <div class="row"><code>x-umbra-force: true|1</code><span>Always mirror this call, regardless of <code>sampling_percent</code> — handy for test traffic when sampling is below 100%. Legacy <code>x-shadow-force</code> is honoured.</span></div>
+            <div class="row"><code>x-umbra-kind</code><span>Internal: <code>production</code> (default) or <code>candidate</code>. Only production calls can be mirrored, which prevents shadow loops.</span></div>
+            <div class="row"><code>x-umbra-candidate-id</code>, <code>x-umbra-provider-type</code><span>Internal (apim-fanout mode): identify the candidate on the self-call so the capture record carries the right <code>model_id</code>.</span></div>
+            <div class="row"><code>x-client-app</code><span>Optional: free-text application name copied into the record (<code>client_app</code>) for per-app breakdowns.</span></div>
+          </div>
+          <div class="code-block"><div class="code-label">Sequence of a mirrored call</div><pre><code>Client ──POST /umbra/openai/deployments/gpt-4o-prod/chat/completions──► APIM
+         x-umbra-case-id: calc-003            (optional)
+         x-umbra-force: true                  (optional)
+APIM   ──(managed identity)──────────────────────────────────────────────► Production
+APIM   ◄───────────────────────────────────────────────── 200 + answer ── Production
+Client ◄── 200 + answer + x-umbra-correlation-id: 7f9c…  ───────────────── APIM
+APIM   ──log-to-eventhub (async, partition key 7f9c…)──► Event Hub umbra-requests
+Dispatcher ──► candidate-1 … candidate-N    (same correlation id, kind=candidate)
+Dispatcher ──► results store: 1 production + N candidate umbra-capture/v1 records</code></pre></div>
+        </section>
+
+        <section aria-labelledby="normalisation">
+          <h2 id="normalisation">Provider-neutral body</h2>
+          <p>Before capture, the inbound fragment removes fields that only OpenAI / Azure OpenAI understand, so every provider receives a valid request:</p>
+          <ul class="pill-list" aria-label="Dropped request fields">
+            <li><code>stream</code></li><li><code>stream_options</code></li><li><code>store</code></li><li><code>metadata</code></li><li><code>service_tier</code></li><li><code>prediction</code></li><li><code>modalities</code></li><li><code>audio</code></li><li><code>data_sources</code></li><li><code>user_security_context</code></li><li><code>reasoning_effort</code></li><li><code>verbosity</code></li><li><code>prompt_cache_key</code></li><li><code>safety_identifier</code></li><li><code>web_search_options</code></li><li><code>logit_bias</code></li>
+          </ul>
+          <p>It also maps <code>max_completion_tokens</code> → <code>max_tokens</code> and the <code>developer</code> role → <code>system</code>. The dispatcher then applies each candidate's <code>drop_params</code>, merges <code>request_overrides</code>, sets <code>model</code> and enforces the <code>min_max_tokens</code> floor. Details on the <a href="providers.html#contract">Providers</a> page.</p>
+        </section>
+
+        <section aria-labelledby="dataflow">
+          <h2 id="dataflow">Data flow &amp; record schemas</h2>
+          <div class="table-wrap">
+            <table>
+              <caption>Records along the pipeline</caption>
+              <thead><tr><th scope="col">Stage</th><th scope="col">Record</th><th scope="col">Where</th><th scope="col">Contents</th></tr></thead>
+              <tbody>
+                <tr><td>APIM outbound</td><td><code>umbra-request/v1</code></td><td>Event Hub <code>umbra-requests</code></td><td>Production request (provider-neutral, truncated to <code>max_body_chars</code>), production answer, usage, latency, status</td></tr>
+                <tr><td>Dispatcher</td><td><code>umbra-capture/v1</code></td><td>Results store (Blob / Cosmos / Table)</td><td>One record per production and per candidate call: status, latency (total, TTFT, gateway), usage, response, error, attempts</td></tr>
+                <tr><td>Evaluator</td><td><code>umbra-results/v1</code></td><td><code>results/&lt;run-id&gt;/results.json</code></td><td>Per-model aggregates, per-case scores, judge rationale, badges, cost projection (<code>evaluator/schema/results.schema.json</code>)</td></tr>
+                <tr><td>Evaluator</td><td>CSV / HTML</td><td><code>results.csv</code>, <code>scoreboard.html</code></td><td>Flat call-by-call export and the static report</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="code-block"><div class="code-label">umbra-capture/v1 — one JSON object per call (evaluator/schema/capture.schema.json)</div><pre><code>{
+  <span class="tok-k">"schema"</span>: <span class="tok-s">"umbra-capture/v1"</span>,
+  <span class="tok-k">"run_id"</span>: <span class="tok-s">"20261211-1830"</span>,
+  <span class="tok-k">"role"</span>: <span class="tok-s">"candidate"</span>,                 <span class="tok-c">// production | candidate</span>
+  <span class="tok-k">"correlation_id"</span>: <span class="tok-s">"7f9c2a6e-…"</span>,        <span class="tok-c">// joins production and candidates</span>
+  <span class="tok-k">"request_id"</span>: <span class="tok-s">"b1d0…"</span>,
+  <span class="tok-k">"case_id"</span>: <span class="tok-s">"calc-003"</span>,               <span class="tok-c">// empty for organic traffic</span>
+  <span class="tok-k">"repetition"</span>: <span class="tok-n">0</span>,
+  <span class="tok-k">"timestamp"</span>: <span class="tok-s">"2026-12-11T18:30:02.118Z"</span>,
+  <span class="tok-k">"model_id"</span>: <span class="tok-s">"fw-llama"</span>,              <span class="tok-c">// "production" or a candidate id</span>
+  <span class="tok-k">"model"</span>: <span class="tok-s">"accounts/fireworks/models/llama-v3p3-70b-instruct"</span>,
+  <span class="tok-k">"provider_type"</span>: <span class="tok-s">"fireworks"</span>,        <span class="tok-c">// foundry | fireworks | baseten | selfhosted | external | mock</span>
+  <span class="tok-k">"status"</span>: <span class="tok-n">200</span>,                     <span class="tok-c">// 0 = timeout / transport error</span>
+  <span class="tok-k">"stream"</span>: <span class="tok-n">false</span>,
+  <span class="tok-k">"latency"</span>: { <span class="tok-k">"total_ms"</span>: <span class="tok-n">431.6</span>, <span class="tok-k">"ttft_ms"</span>: <span class="tok-n">null</span>, <span class="tok-k">"gateway_ms"</span>: <span class="tok-n">null</span> },
+  <span class="tok-k">"usage"</span>: { <span class="tok-k">"prompt_tokens"</span>: <span class="tok-n">812</span>, <span class="tok-k">"completion_tokens"</span>: <span class="tok-n">164</span>, <span class="tok-k">"prompt_tokens_details"</span>: { <span class="tok-k">"cached_tokens"</span>: <span class="tok-n">0</span> } },
+  <span class="tok-k">"request"</span>: <span class="tok-n">null</span>,                    <span class="tok-c">// production records carry the provider-neutral body</span>
+  <span class="tok-k">"request_truncated"</span>: <span class="tok-n">false</span>,
+  <span class="tok-k">"response"</span>: { <span class="tok-k">"content"</span>: <span class="tok-s">"The prorated charge is $18.40 …"</span>, <span class="tok-k">"tool_calls"</span>: <span class="tok-n">null</span>, <span class="tok-k">"finish_reason"</span>: <span class="tok-s">"stop"</span>, <span class="tok-k">"model"</span>: <span class="tok-s">"llama-v3p3-70b-instruct"</span> },
+  <span class="tok-k">"error"</span>: <span class="tok-n">null</span>,
+  <span class="tok-k">"attempts"</span>: <span class="tok-n">1</span>
+}</code></pre></div>
+          <p>The evaluators also accept the reference repository's <code>llm-trace/v1</code> records, so existing captures can be re-scored.</p>
+        </section>
+
+        <section aria-labelledby="modules">
+          <h2 id="modules">Terraform modules</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Module</th><th scope="col">Creates / reads</th></tr></thead>
+              <tbody>
+                <tr><td><code>core</code></td><td>Resource group (when <code>umbra.resource_group.create</code>), naming, tags, Key Vault (secret placeholders only), user-assigned identities.</td></tr>
+                <tr><td><code>apim</code></td><td><code>new</code>: an API Management instance. <code>existing</code>: lookup only, then <strong>only</strong> UMBRA objects — UMBRA API, policy fragments, logger, named values, backends.</td></tr>
+                <tr><td><code>production_backend</code></td><td>Looks up the production Foundry account / deployment (never recreated) and registers it as an APIM backend.</td></tr>
+                <tr><td><code>candidates</code></td><td>Foundry deployments with <code>create: true</code>, APIM backends and the <code>umbra-candidates</code> API (apim-fanout), Key Vault-backed named values.</td></tr>
+                <tr><td><code>capture</code></td><td>Event Hubs namespace + <code>umbra-requests</code> hub, APIM logger, results store (Blob / Cosmos / Table) with retention.</td></tr>
+                <tr><td><code>dispatcher</code></td><td>Function App (Flex Consumption) or Container Apps Job with Event Hub trigger, app settings, managed identity.</td></tr>
+                <tr><td><code>scoreboard_hosting</code></td><td>Storage account with static website for published scoreboards.</td></tr>
+                <tr><td><code>rbac</code></td><td>Least-privilege role assignments for APIM, dispatcher and operator identities.</td></tr>
+                <tr><td><code>observability</code></td><td>Log Analytics workspace, Application Insights, diagnostic settings.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <nav class="pager" aria-label="Previous and next page">
+        <a class="prev" href="index.html"><span class="dir">← Previous</span><span class="title">Home</span></a>
+        <a class="next" href="getting-started.html"><span class="dir">Next →</span><span class="title">Get started</span></a>
+      </nav>
+      </article>
+      <aside class="toc" aria-label="On this page" data-toc><h2>On this page</h2></aside>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <img src="assets/umbra-mark.png" alt="" width="44" height="39">
+          <p><strong>UMBRA</strong> — shadow-test open-weight models on your real AI traffic, with zero user impact.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h2>Documentation</h2>
+          <ul>
+            <li><a href="getting-started.html">Getting started</a></li>
+            <li><a href="configuration.html">Configuration</a></li>
+            <li><a href="scripts.html">Scripts &amp; CLI</a></li>
+            <li><a href="providers.html">Providers</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Evaluation">
+          <h2>Evaluate</h2>
+          <ul>
+            <li><a href="architecture.html">Architecture</a></li>
+            <li><a href="evaluator.html">Evaluator &amp; metrics</a></li>
+            <li><a href="emulator.html">Emulator &amp; dataset</a></li>
+            <li><a href="scoreboard.html">Scoreboard</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="security.html">Security &amp; data</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+            <li><a href="troubleshooting.html">Troubleshooting</a></li>
+            <li><a href="https://github.com/&lt;your-org&gt;/umbra" rel="noopener">GitHub repository</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© UMBRA contributors · Released under the <a href="https://github.com/&lt;your-org&gt;/umbra/blob/main/LICENSE" rel="noopener">MIT License</a>.</span>
+        <span>Shadow traffic never changes what your users receive.</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

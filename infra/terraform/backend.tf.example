@@ -1,0 +1,19 @@
+# Optional remote state. State is local (infra/terraform/terraform.tfstate) unless you copy this file to backend.tf.
+#
+#   cp infra/terraform/backend.tf.example infra/terraform/backend.tf
+#   terraform -chdir=infra/terraform init -migrate-state
+#
+# The state contains resource ids and the APIM subscription key of umbra-shadow (apim-fanout only), never provider
+# keys (Key Vault secrets are REPLACE_ME placeholders with ignore_changes). Keep the state container private anyway.
+# use_azuread_auth = true works with storage accounts that have shared-key access disabled
+# (needs "Storage Blob Data Contributor" on the state account).
+
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "rg-terraform-state"
+    storage_account_name = "sttfstateumbra"
+    container_name       = "tfstate"
+    key                  = "umbra/dev.terraform.tfstate"
+    use_azuread_auth     = true
+  }
+}

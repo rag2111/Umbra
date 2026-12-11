@@ -1,0 +1,102 @@
+# UMBRA test configuration for the Terraform static check (and a "greenfield" plan):
+#   * apim.mode new (BasicV2) instead of an existing APIM
+#   * apim.shadow.mode apim-fanout (send-one-way-request per candidate, umbra-candidates API)
+#   * a Foundry candidate created by Terraform (create: true)
+#   * dispatcher.hosting containerapp_job, capture.results_store cosmos
+# Plan it with:
+#   terraform -chdir=infra/terraform plan -var "config_path=$(pwd)/infra/terraform/tests/umbra.config.new.yaml"
+umbra:
+  environment: test
+  location: swedencentral
+  resource_group: { create: true, name: rg-umbra-test }
+  name_prefix: umbra
+  tags: { project: umbra, owner: platform-team, purpose: terraform-test }
+
+production:
+  type: foundry
+  foundry_account_name: my-foundry
+  foundry_resource_group: rg-ai-prod
+  project_name: my-project
+  deployment_name: gpt-4o-prod
+  model_name: gpt-4o
+  api_version: 2024-10-21
+  pricing: { input_per_1m: 2.50, output_per_1m: 10.00, cached_input_per_1m: 1.25, currency: USD }
+  dry_run: { quality: 0.93, latency_ms: 950, tokens_per_second: 85 }
+
+apim:
+  mode: new
+  name: apim-umbra-test
+  resource_group: rg-umbra-test
+  sku: BasicV2
+  sku_capacity: 1
+  publisher_email: admin@contoso.com
+  publisher_name: Contoso
+  api_path: umbra/openai
+  shadow:
+    enabled: true
+    mode: apim-fanout
+    sampling_percent: 25
+    include_operations: [chat/completions]
+    redact_pii: true
+    max_body_chars: 60000
+
+candidates:
+  - id: foundry-mini
+    type: foundry
+    foundry_account_name: my-foundry
+    deployment_name: umbra-gpt-4.1-mini
+    model_name: gpt-4.1-mini
+    create: true
+    model_format: OpenAI
+    model_version: "2025-04-14"
+    sku: GlobalStandard
+    capacity: 50
+    min_max_tokens: 256
+    request_overrides: { temperature: 0.2 }
+    pricing: { input_per_1m: 0.40, output_per_1m: 1.60 }
+
+  - id: fw-llama
+    type: fireworks
+    model: accounts/fireworks/models/llama-v3p3-70b-instruct
+    base_url: https://api.fireworks.ai/inference/v1
+    api_key_secret: fireworks-api-key
+    timeout_seconds: 90
+    pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }
+
+  - id: bt-qwen
+    type: baseten
+    enabled: false
+    model: qwen-placeholder
+    base_url: https://inference.baseten.co/v1
+    api_key_secret: baseten-api-key
+    pricing: { input_per_1m: 0.20, output_per_1m: 0.80 }
+
+  - id: vllm-onprem
+    type: selfhosted
+    base_url: https://my-vllm.example.com/v1
+    model: mistral-small
+    auth: { header: Authorization, secret: selfhosted-key, prefix: "Bearer " }
+    pricing: { per_hour: 3.20 }
+
+judge:
+  type: foundry
+  foundry_account_name: my-foundry
+  deployment_name: gpt-4.1
+  rubric: config/rubrics/default.yaml
+
+capture:
+  sink: eventhub
+  retention_days: 14
+  results_store: cosmos
+  event_hub: { sku: Standard, partitions: 2, name: umbra-requests }
+
+dispatcher:
+  hosting: containerapp_job
+  image: ghcr.io/umbra-ai/umbra-dispatcher:latest
+  default_timeout_seconds: 120
+  default_retries: 2
+  default_max_concurrency: 8
+
+evaluation:
+  monthly_requests: auto
+  output_dir: results
