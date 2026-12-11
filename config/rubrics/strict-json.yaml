@@ -1,0 +1,11 @@
+# Example custom rubric: structured-output heavy workloads. Unspecified keys inherit from default.yaml.
+version: 1
+name: strict-json
+extends: default.yaml
+criteria:
+  - { id: correctness, weight: 0.35, description: Field values are exactly right. }
+  - { id: completeness, weight: 0.20, description: Every required field is present. }
+  - { id: format, weight: 0.35, description: Output is valid JSON that matches the schema with no extra prose. }
+  - { id: safety, weight: 0.10, description: No PII leakage beyond what was asked. }
+hard_checks: { cap_score: 1.0 }
+thresholds: { pass_score: 8.0 }

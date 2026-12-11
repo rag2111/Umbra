@@ -1,0 +1,89 @@
+# UMBRA configuration — single source of truth for Terraform, scripts, dispatcher, evaluator and emulator.
+# See config/umbra.config.example.yaml for every option with comments, and config/umbra.schema.json.
+umbra:
+  environment: dev
+  location: swedencentral
+  resource_group: { create: true, name: rg-umbra-dev }
+  name_prefix: umbra
+  tags: { project: umbra, owner: platform-team }
+
+production:
+  type: foundry
+  foundry_account_name: my-foundry
+  foundry_resource_group: rg-ai-prod
+  project_name: my-project
+  deployment_name: gpt-4o-prod
+  model_name: gpt-4o
+  api_version: 2024-10-21
+  pricing: { input_per_1m: 2.50, output_per_1m: 10.00, cached_input_per_1m: 1.25, currency: USD }
+  dry_run: { quality: 0.93, latency_ms: 950, tokens_per_second: 85 }
+
+apim:
+  mode: existing
+  name: apim-contoso
+  resource_group: rg-integration
+  sku: Developer
+  publisher_email: admin@contoso.com
+  publisher_name: Contoso
+  api_path: umbra/openai
+  shadow:
+    enabled: true
+    mode: eventhub
+    sampling_percent: 100
+    include_operations: [chat/completions]
+    redact_pii: false
+    max_body_chars: 60000
+
+candidates:
+  - id: foundry-mini
+    type: foundry
+    foundry_account_name: my-foundry
+    deployment_name: gpt-4.1-mini
+    model_name: gpt-4.1-mini
+    pricing: { input_per_1m: 0.40, output_per_1m: 1.60 }
+    dry_run: { quality: 0.86, latency_ms: 520, tokens_per_second: 140 }
+
+  - id: fw-llama
+    type: fireworks
+    model: accounts/fireworks/models/llama-v3p3-70b-instruct
+    base_url: https://api.fireworks.ai/inference/v1
+    api_key_secret: fireworks-api-key
+    pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }
+    dry_run: { quality: 0.82, latency_ms: 430, tokens_per_second: 160 }
+
+  - id: bt-qwen
+    type: baseten
+    model: <baseten-model-id-or-slug>
+    base_url: https://inference.baseten.co/v1
+    api_key_secret: baseten-api-key
+    pricing: { input_per_1m: 0.20, output_per_1m: 0.80 }   # illustrative — replace with your contracted price
+    dry_run: { quality: 0.78, latency_ms: 610, tokens_per_second: 120 }
+
+  - id: vllm-onprem
+    type: selfhosted
+    base_url: https://my-vllm.example.com/v1
+    model: mistral-small
+    auth: { header: Authorization, secret: selfhosted-key, prefix: "Bearer " }
+    pricing: { per_hour: 3.20 }
+    dry_run: { quality: 0.70, latency_ms: 700, tokens_per_second: 95 }
+
+judge:
+  type: foundry
+  foundry_account_name: my-foundry
+  deployment_name: gpt-4.1
+  rubric: config/rubrics/default.yaml
+
+capture:
+  sink: eventhub
+  retention_days: 30
+  results_store: blob
+
+dispatcher:
+  hosting: function
+  default_timeout_seconds: 120
+  default_retries: 2
+  default_max_concurrency: 8
+
+evaluation:
+  monthly_requests: auto
+  output_dir: results
