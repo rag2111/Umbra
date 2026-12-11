@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Umbra.Evaluator.Cli</RootNamespace>
+    <AssemblyName>umbra-evaluator</AssemblyName>
+    <Description>UMBRA evaluator command line (run | scoreboard | validate).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Umbra.Evaluator\Umbra.Evaluator.csproj" />
+    <ProjectReference Include="..\Umbra.Evaluator.Azure\Umbra.Evaluator.Azure.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Umbra.Evaluator.Azure</RootNamespace>
+    <AssemblyName>Umbra.Evaluator.Azure</AssemblyName>
+    <Description>Optional blob:// capture input for the UMBRA evaluator.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.23.0" />
+    <PackageReference Include="Azure.Identity" Version="1.13.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Umbra.Evaluator\Umbra.Evaluator.csproj" />
+  </ItemGroup>
+</Project>

@@ -367,3 +367,16 @@ cd emulator/python  && PYTHONPATH=src python3 -m unittest discover -s tests -v
 The end-to-end test runs emulator dry-run → evaluation → schema validation → determinism check → scoreboard
 rendering, and (when `node` is installed) executes the scoreboard script against a DOM stub
 (`python/tests/js/scoreboard_smoke.js`).
+
+---
+
+## .NET
+
+A .NET 8 port lives in [`dotnet/`](dotnet/README.md): same commands and flags (`umbra-evaluator run | scoreboard |
+validate`), dependency-free core, optional `blob://` input, `IUmbraMetric` plugins
+(`--plugin path/Assembly.dll:Namespace.Type`). Its golden test re-runs the sample above and must reproduce
+`docs/sample-results.json` and `docs/sample-scoreboard.html` byte for byte except the `tool` object.
+
+```bash
+cd evaluator/dotnet && dotnet test && python3 tools/csharp_lint.py
+```

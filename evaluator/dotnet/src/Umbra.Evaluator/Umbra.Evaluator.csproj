@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Umbra.Evaluator</RootNamespace>
+    <AssemblyName>Umbra.Evaluator</AssemblyName>
+    <Description>UMBRA evaluator core (dependency-free port of evaluator/python).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Umbra.Evaluator.Tests" />
+  </ItemGroup>
+</Project>

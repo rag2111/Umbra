@@ -1,0 +1,46 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Umbra.Evaluator", "src\Umbra.Evaluator\Umbra.Evaluator.csproj", "{438F31DD-5CF3-4036-8222-0D77C4828D2E}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Umbra.Evaluator.Azure", "src\Umbra.Evaluator.Azure\Umbra.Evaluator.Azure.csproj", "{120764CB-2C07-46DB-A6F3-ED203FA42968}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Umbra.Evaluator.Cli", "src\Umbra.Evaluator.Cli\Umbra.Evaluator.Cli.csproj", "{A939B20D-6C5B-4078-84A3-7F3692D645D9}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Umbra.Evaluator.Tests", "tests\Umbra.Evaluator.Tests\Umbra.Evaluator.Tests.csproj", "{42B59571-3A21-4FED-BA1D-D872DB71FF7A}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "WordCountMetric", "examples\WordCountMetric\WordCountMetric.csproj", "{9CF03AFD-F2F8-4928-A744-D1DBE13BD005}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{438F31DD-5CF3-4036-8222-0D77C4828D2E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{438F31DD-5CF3-4036-8222-0D77C4828D2E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{438F31DD-5CF3-4036-8222-0D77C4828D2E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{438F31DD-5CF3-4036-8222-0D77C4828D2E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{120764CB-2C07-46DB-A6F3-ED203FA42968}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{120764CB-2C07-46DB-A6F3-ED203FA42968}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{120764CB-2C07-46DB-A6F3-ED203FA42968}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{120764CB-2C07-46DB-A6F3-ED203FA42968}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A939B20D-6C5B-4078-84A3-7F3692D645D9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A939B20D-6C5B-4078-84A3-7F3692D645D9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A939B20D-6C5B-4078-84A3-7F3692D645D9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A939B20D-6C5B-4078-84A3-7F3692D645D9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{42B59571-3A21-4FED-BA1D-D872DB71FF7A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{42B59571-3A21-4FED-BA1D-D872DB71FF7A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{42B59571-3A21-4FED-BA1D-D872DB71FF7A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{42B59571-3A21-4FED-BA1D-D872DB71FF7A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9CF03AFD-F2F8-4928-A744-D1DBE13BD005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9CF03AFD-F2F8-4928-A744-D1DBE13BD005}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9CF03AFD-F2F8-4928-A744-D1DBE13BD005}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9CF03AFD-F2F8-4928-A744-D1DBE13BD005}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
