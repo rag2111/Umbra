@@ -1,0 +1,10 @@
+tests/
+__pycache__/
+.venv/
+Dockerfile
+.dockerignore
+job_main.py
+local.settings.json
+local.settings.json.example
+pyproject.toml
+results*.jsonl

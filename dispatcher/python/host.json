@@ -1,0 +1,33 @@
+{
+  "version": "2.0",
+  "logging": {
+    "applicationInsights": {
+      "samplingSettings": {
+        "isEnabled": true,
+        "excludedTypes": "Request;Dependency"
+      }
+    },
+    "logLevel": {
+      "default": "Warning",
+      "Function": "Information",
+      "umbra.dispatcher": "Information"
+    }
+  },
+  "extensionBundle": {
+    "id": "Microsoft.Azure.Functions.ExtensionBundle",
+    "version": "[4.*, 5.0.0)"
+  },
+  "extensions": {
+    "eventHubs": {
+      "maxEventBatchSize": 16,
+      "minEventBatchSize": 1,
+      "maxWaitTime": "00:00:05",
+      "batchCheckpointFrequency": 1,
+      "prefetchCount": 64,
+      "initialOffsetOptions": {
+        "type": "fromEnd"
+      }
+    }
+  },
+  "functionTimeout": "00:30:00"
+}

@@ -1,0 +1,23 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "EventHubConnection__fullyQualifiedNamespace": "<eventhub-namespace>.servicebus.windows.net",
+    "UMBRA_EVENTHUB_NAME": "umbra-requests",
+    "UMBRA_EVENTHUB_CONSUMER_GROUP": "umbra-dispatcher",
+    "UMBRA_CONFIG_B64": "",
+    "UMBRA_RESULTS_STORE": "blob",
+    "UMBRA_RESULTS_ACCOUNT_URL": "https://<storage-account>.blob.core.windows.net",
+    "UMBRA_RESULTS_CONTAINER": "umbra-results",
+    "UMBRA_COSMOS_ENDPOINT": "",
+    "UMBRA_COSMOS_DATABASE": "umbra",
+    "UMBRA_COSMOS_CONTAINER": "captures",
+    "UMBRA_TABLE_ENDPOINT": "",
+    "UMBRA_TABLE_NAME": "umbracaptures",
+    "UMBRA_KEYVAULT_URL": "https://<key-vault>.vault.azure.net/",
+    "AZURE_CLIENT_ID": "",
+    "UMBRA_FOUNDRY_ENDPOINTS": "{}",
+    "APPLICATIONINSIGHTS_CONNECTION_STRING": ""
+  }
+}
