@@ -1,0 +1,178 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python (evaluator, emulator, dispatcher, policies, dataset)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tooling
+        run: pip install pyyaml pytest ruff httpx jsonschema
+      - name: Ruff
+        run: ruff check evaluator/python emulator/python dispatcher/python datasets/tools tests --select E9,F63,F7,F82
+      - name: Config validates against JSON schema
+        run: |
+          python - <<'PY'
+          import json, yaml, jsonschema
+          schema = json.load(open("config/umbra.schema.json"))
+          for f in ["config/umbra.config.yaml", "config/umbra.config.example.yaml", "infra/terraform/tests/umbra.config.new.yaml"]:
+              jsonschema.validate(yaml.safe_load(open(f)), schema)
+              print("valid:", f)
+          PY
+      - name: Dataset is reproducible
+        run: |
+          python datasets/tools/build_contoso_dataset.py
+          git diff --exit-code datasets/
+      - name: Policy tests
+        run: python -m pytest -q tests/policies
+      - name: Evaluator tests
+        working-directory: evaluator/python
+        run: PYTHONPATH=src python -m pytest -q tests
+      - name: Emulator tests
+        working-directory: emulator/python
+        run: PYTHONPATH=src python -m pytest -q tests
+      - name: Dispatcher tests
+        working-directory: dispatcher/python
+        run: python -m pytest -q tests
+      - name: Dry-run demo (no Azure) and sample scoreboard is up to date
+        env:
+          UMBRA_FIXED_NOW: "2026-12-11T09:00:00Z"
+        run: |
+          mkdir -p .ci
+          PYTHONPATH=emulator/python/src python -m umbra_emulator dry-run --config config/umbra.config.yaml \
+            --dataset datasets/contoso-customer-support/cases.jsonl --out .ci/captures.jsonl --seed 42 --repeat 2
+          PYTHONPATH=evaluator/python/src python -m umbra_evaluator run --config config/umbra.config.yaml \
+            --input .ci/captures.jsonl --out .ci/run --run-id sample-dry-run --mock-judge --monthly-requests 4000000 --quiet
+          PYTHONPATH=evaluator/python/src python -m umbra_evaluator validate --results .ci/run/results.json
+          cmp .ci/captures.jsonl emulator/dotnet/tests/Umbra.Emulator.Tests/golden/captures-seed42-r2.jsonl
+          cmp .ci/run/results.json docs/sample-results.json
+          cmp .ci/run/scoreboard.html docs/sample-scoreboard.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dry-run-scoreboard
+          path: .ci/run
+
+  dotnet:
+    name: .NET (evaluator, emulator) + parity with Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyyaml
+      - name: Build and test evaluator
+        run: dotnet test evaluator/dotnet/Umbra.Evaluator.sln -c Release
+      - name: Build and test emulator
+        run: dotnet test emulator/dotnet/Umbra.Emulator.sln -c Release
+      - name: Python and .NET produce identical results.json and scoreboard
+        env:
+          UMBRA_FIXED_NOW: "2026-12-11T09:00:00Z"
+        run: |
+          mkdir -p .ci
+          dotnet run --project emulator/dotnet/src/Umbra.Emulator -c Release -- dry-run --config config/umbra.config.yaml \
+            --dataset datasets/contoso-customer-support/cases.jsonl --out .ci/net-captures.jsonl --seed 42 --repeat 2
+          cmp .ci/net-captures.jsonl emulator/dotnet/tests/Umbra.Emulator.Tests/golden/captures-seed42-r2.jsonl
+          dotnet run --project evaluator/dotnet/src/Umbra.Evaluator.Cli -c Release -- run --config config/umbra.config.yaml \
+            --input .ci/net-captures.jsonl --out .ci/net-run --run-id sample-dry-run --mock-judge --monthly-requests 4000000 --quiet
+          PYTHONPATH=evaluator/python/src python -m umbra_evaluator run --config config/umbra.config.yaml \
+            --input .ci/net-captures.jsonl --out .ci/py-run --run-id sample-dry-run --mock-judge --monthly-requests 4000000 --quiet
+          python - <<'PY'
+          import json, re
+          a = json.load(open(".ci/py-run/results.json")); b = json.load(open(".ci/net-run/results.json"))
+          a.pop("tool", None); b.pop("tool", None)
+          assert a == b, "results.json differs between Python and .NET"
+          norm = lambda s: re.sub(r'"tool":\s*\{[^}]*\}', '"tool":{}', s)
+          assert norm(open(".ci/py-run/scoreboard.html").read()) == norm(open(".ci/net-run/scoreboard.html").read()), "scoreboard differs"
+          print("Python and .NET outputs are identical (ignoring the tool object)")
+          PY
+
+  terraform:
+    name: Terraform (fmt, validate for apim.mode existing and new)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - run: pip install pyyaml && python infra/terraform/tests/static_check.py
+      - run: terraform -chdir=infra/terraform fmt -check -recursive
+      - run: terraform -chdir=infra/terraform init -backend=false
+      - name: validate (apim.mode = existing, eventhub shadow mode)
+        run: terraform -chdir=infra/terraform validate
+      - name: validate (apim.mode = new, apim-fanout, container app job, cosmos)
+        run: |
+          cp infra/terraform/tests/umbra.config.new.yaml config/umbra.config.yaml
+          terraform -chdir=infra/terraform validate
+          git checkout config/umbra.config.yaml
+
+  shell:
+    name: Bash (shellcheck + offline tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyyaml
+      - name: ShellCheck
+        run: |
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          shellcheck -x -S warning umbra.sh scripts/bash/*.sh scripts/bash/lib/*.sh
+      - name: Bash/PowerShell parity
+        run: bash scripts/tests/check-parity.sh
+      - name: Offline Bash tests (fake az)
+        run: bash scripts/tests/run-bash-tests.sh
+
+  powershell:
+    name: PowerShell (PSScriptAnalyzer + Pester)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyyaml
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $issues = Invoke-ScriptAnalyzer -Path ./umbra.ps1, ./scripts/pwsh -Recurse -Severity Error, Warning `
+            -ExcludeRule PSAvoidUsingWriteHost, PSUseShouldProcessForStateChangingFunctions
+          $issues | Format-Table -AutoSize
+          if ($issues | Where-Object Severity -eq 'Error') { throw "PSScriptAnalyzer errors" }
+      - name: Pester
+        shell: pwsh
+        run: |
+          Install-Module Pester -MinimumVersion 5.5 -Force -Scope CurrentUser -SkipPublisherCheck
+          Invoke-Pester ./scripts/tests/Umbra.Tests.ps1 -CI
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
