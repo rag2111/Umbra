@@ -1,0 +1,6 @@
+OpenAI.GlobalStandard.gpt-4o	150.0	450.0	Count
+OpenAI.GlobalStandard.gpt-4.1-mini	50.0	1000.0	Count
+OpenAI.GlobalStandard.gpt-4.1	100.0	500.0	Count
+OpenAI.GlobalStandard.gpt-4.1-nano	0.0	200.0	Count
+OpenAI.Standard.gpt-4o	0.0	30.0	Count
+Fireworks.GlobalStandard.FW-DeepSeek-V3	0.0	100.0	Count

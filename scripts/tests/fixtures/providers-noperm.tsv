@@ -1,0 +1,11 @@
+Microsoft.ApiManagement	Registered
+Microsoft.CognitiveServices	Registered
+Microsoft.EventHub	NotRegistered
+Microsoft.KeyVault	Registered
+Microsoft.Storage	Registered
+Microsoft.Web	Registered
+Microsoft.App	NotRegistered
+Microsoft.OperationalInsights	Registered
+Microsoft.Insights	Registered
+Microsoft.DocumentDB	NotRegistered
+Microsoft.Compute	Registered

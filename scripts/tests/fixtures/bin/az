@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Fake Azure CLI for the UMBRA script tests (Bash and Pester). Never calls Azure.
+#
+# The joined argument string is matched (bash glob) against the patterns of
+#   scripts/tests/fixtures/az-map.$AZ_STUB_SCENARIO.tsv  (scenario overrides, optional)
+#   scripts/tests/fixtures/az-map.tsv                    (defaults)
+# Map columns (separated by " | "): <glob pattern> | <fixture> | <shape>   (lines starting with # are comments)
+#   fixture: name of scripts/tests/fixtures/<name>.tsv|.json, or "=<literal>" (inline output),
+#            or "!<message>" (error on stderr, exit 1)
+#   shape:   how a .tsv fixture is converted when the caller asks for JSON (-o json, used by PowerShell):
+#            rows -> [[..],[..]]   list -> [..] (one item per line)   scalar -> ".."   raw -> file as is
+# Scripts query with --query "<JMESPath>"; fixtures hold the already-projected result, so the same fixture
+# serves Bash (-o tsv) and PowerShell (-o json).
+# Env: AZ_STUB_LOG=<file> appends every call; AZ_STUB_SCENARIO=<name> selects overrides.
+FIX=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+args="$*"
+[[ -n "${AZ_STUB_LOG:-}" ]] && printf '%s\n' "$args" >> "$AZ_STUB_LOG"
+
+fmt=json
+prev=""
+for a in "$@"; do
+  if [[ "$prev" == "-o" || "$prev" == "--output" ]]; then fmt=$a; fi
+  prev=$a
+done
+
+json_escape() {
+  local s=$1
+  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\t'/\\t}
+  printf '"%s"' "$s"
+}
+
+emit() {  # emit <fixture> <shape>
+  local fx=$1 shape=${2:-raw} file
+  if [[ "$fx" == '!'* ]]; then
+    printf 'ERROR: %s\n' "${fx:1}" >&2
+    exit 1
+  fi
+  if [[ "$fx" == '='* ]]; then
+    local lit=${fx:1}
+    lit=${lit//\\t/$'\t'}; lit=${lit//\\n/$'\n'}
+    if [[ "$fmt" == "tsv" || "$shape" == "raw" ]]; then printf '%s\n' "$lit"; else
+      file=""
+      convert "$lit" "$shape"
+    fi
+    exit 0
+  fi
+  if [[ "$fmt" == "tsv" && -f "$FIX/$fx.tsv" ]]; then cat "$FIX/$fx.tsv"; exit 0; fi
+  if [[ "$fmt" != "tsv" && -f "$FIX/$fx.json" ]]; then cat "$FIX/$fx.json"; exit 0; fi
+  if [[ -f "$FIX/$fx.tsv" ]]; then convert "$(cat "$FIX/$fx.tsv")" "$shape"; exit 0; fi
+  if [[ -f "$FIX/$fx.json" ]]; then cat "$FIX/$fx.json"; exit 0; fi
+  printf 'ERROR: az stub: fixture %s not found\n' "$fx" >&2
+  exit 3
+}
+
+convert() {  # convert <tsv text> <shape> -> JSON on stdout
+  local text=$1 shape=$2 line first=1 cell cf
+  case "$shape" in
+    scalar) json_escape "${text%%$'\n'*}"; echo ;;
+    list)
+      printf '['
+      while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        (( first )) || printf ','
+        first=0
+        json_escape "$line"
+      done <<< "$text"
+      printf ']\n' ;;
+    rows)
+      printf '['
+      while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        (( first )) || printf ','
+        first=0
+        printf '['
+        cf=1
+        while IFS= read -r -d $'\t' cell || [[ -n "$cell" ]]; do
+          (( cf )) || printf ','
+          cf=0
+          json_escape "$cell"
+        done <<< "$line"$'\t'
+        printf ']'
+      done <<< "$text"
+      printf ']\n' ;;
+    *) printf '%s\n' "$text" ;;
+  esac
+}
+
+for map in "$FIX/az-map.${AZ_STUB_SCENARIO:-none}.tsv" "$FIX/az-map.tsv"; do
+  [[ -f "$map" ]] || continue
+  while IFS= read -r entry; do
+    [[ -z "$entry" || "$entry" == \#* ]] && continue
+    pattern=${entry%% | *}; rest=${entry#* | }
+    fixture=${rest%% | *}; shape=""
+    [[ "$rest" == *' | '* ]] && shape=${rest#* | }
+    # shellcheck disable=SC2053  # glob match on purpose
+    if [[ "$args" == $pattern ]]; then
+      emit "$fixture" "$shape"
+    fi
+  done < "$map"
+done
+
+printf 'ERROR: (ResourceNotFound) az stub: no fixture for: %s\n' "$args" >&2
+exit 3

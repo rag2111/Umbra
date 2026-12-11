@@ -497,6 +497,31 @@
                 "maximum": 1
               }
             }
+          },
+          "account_id": {
+            "type": "string",
+            "description": "Fireworks account id; used by `umbra provider models` for /v1/accounts/<id>/models and /deployments"
+          },
+          "marketplace": {
+            "type": "object",
+            "description": "Azure Marketplace offer whose terms `umbra check provider` verifies (az term show) and `umbra provider register` accepts (az term accept)",
+            "additionalProperties": false,
+            "required": [
+              "publisher",
+              "offer",
+              "plan"
+            ],
+            "properties": {
+              "publisher": {
+                "type": "string"
+              },
+              "offer": {
+                "type": "string"
+              },
+              "plan": {
+                "type": "string"
+              }
+            }
           }
         },
         "allOf": [

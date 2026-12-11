@@ -1,0 +1,11 @@
+Developer
+1
+swedencentral
+stv2
+None
+https://apim-contoso.azure-api.net
+SystemAssigned
+22222222-2222-2222-2222-222222222222
+Succeeded
+Enabled
+/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-integration/providers/Microsoft.ApiManagement/service/apim-contoso

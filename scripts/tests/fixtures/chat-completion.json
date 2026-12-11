@@ -1,0 +1,1 @@
+{"id":"chatcmpl-123","object":"chat.completion","created":1765400000,"model":"gpt-4.1-mini","choices":[{"index":0,"message":{"role":"assistant","content":"Hello! I am ready to help with \"UMBRA\" tests.\nSecond line."},"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":14,"total_tokens":26}}

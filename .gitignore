@@ -31,3 +31,5 @@ TestResults/
 .vscode/
 .idea/
 local.settings.json
+# test fixtures that must be committed
+!scripts/tests/fixtures/bin/

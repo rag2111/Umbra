@@ -1,0 +1,3 @@
+# Scenario "noperm": the identity only has Reader and Microsoft.EventHub is not registered -> preflight NOT READY.
+role assignment list * | =Reader | list
+provider list --query * | providers-noperm | rows

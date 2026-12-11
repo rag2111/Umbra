@@ -1,0 +1,2 @@
+# Scenario "loggedout": every az call behaves as if `az login` was never run.
+* | !Please run 'az login' to setup account.

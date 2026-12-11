@@ -1,0 +1,51 @@
+# Fake az lookup table: <bash glob over the joined arguments> | <fixture or =literal or !error> | <json shape>
+# First match wins. "[" and "]" are glob syntax, so JMESPath brackets are matched with "?".
+# --- identity / subscription ------------------------------------------------------------------------------------
+account show --query ?id, name, tenantId, user.name, user.type, state? -o tsv* | account-show | list
+ad signed-in-user show --query id -o tsv* | =aaaaaaaa-0000-0000-0000-000000000001 | scalar
+ad sp show * | =bbbbbbbb-0000-0000-0000-000000000002 | scalar
+role assignment list * | role-assignments | list
+provider list --query * | providers | rows
+provider show -n Microsoft.CognitiveServices --query registrationState * | =Registered | scalar
+provider register * | =Registered | scalar
+# --- API Management -------------------------------------------------------------------------------------------------
+apim show -n apim-contoso -g rg-integration * | apim-show | list
+apim show * | !(ResourceNotFound) The Resource 'Microsoft.ApiManagement/service/x' under resource group was not found.
+rest --method post --url https://management.azure.com/subscriptions/*/checkNameAvailability* | =true | list
+rest --method post --url https://management.azure.com/*/listSecrets?api-version=* | =apim-test-key-0123456789 | scalar
+storage blob download-batch * | = | raw
+storage blob upload * | = | raw
+apim api list --service-name apim-contoso -g rg-integration * | apim-apis | rows
+rest --method get --url https://management.azure.com/*/apim-contoso/backends?api-version=* | apim-backends | rows
+rest --method get --url https://management.azure.com/*/apim-contoso/loggers?api-version=* | apim-loggers | rows
+rest --method get --url https://management.azure.com/*/apim-contoso/namedValues?api-version=* | = | list
+rest --method get --url https://management.azure.com/*/apim-contoso/policyFragments?api-version=* | = | list
+# --- Foundry -----------------------------------------------------------------------------------------------------------
+cognitiveservices account show -n my-foundry -g rg-ai-prod --query location * | =swedencentral | scalar
+cognitiveservices account show -n my-foundry -g rg-ai-prod * | foundry-show | list
+cognitiveservices account show * | !(ResourceNotFound) The Resource 'Microsoft.CognitiveServices/accounts/x' was not found.
+cognitiveservices account deployment list -n my-foundry -g rg-ai-prod --query ??.name * | foundry-deployment-names | list
+cognitiveservices account deployment list -n my-foundry -g rg-ai-prod * | foundry-deployments | rows
+cognitiveservices usage list -l * | usage | rows
+cognitiveservices model list -l * | models | rows
+# --- features / Marketplace ---------------------------------------------------------------------------------------------
+feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy * | =NotRegistered | scalar
+feature list --namespace Microsoft.CognitiveServices * | features-fireworks | rows
+feature register * | =Registering | scalar
+term show * | =true | scalar
+term accept * | =true | scalar
+# --- Key Vault -------------------------------------------------------------------------------------------------------------
+keyvault list * | =kv-umbra-test | list
+keyvault secret show --vault-name kv-umbra-test --name fireworks-api-key * | =REPLACE_ME | scalar
+keyvault secret show --vault-name kv-umbra-test --name baseten-api-key * | =bt-test-key-123456 | scalar
+keyvault secret show --vault-name kv-umbra-test --name selfhosted-key * | =sh-test-key-123456 | scalar
+keyvault secret show * | !(SecretNotFound) A secret with (name/id) x was not found in this key vault.
+keyvault secret set * | =https://kv-umbra-test.vault.azure.net/secrets/x/1 | scalar
+# --- external providers (az rest --skip-authorization-header) ----------------------------------------------------------------
+rest --skip-authorization-header --method get --url https://inference.baseten.co/v1/models * --query data??.id * | baseten-model-ids | list
+rest --skip-authorization-header --method get --url https://inference.baseten.co/v1/models * | baseten-models | rows
+rest --skip-authorization-header --method get --url https://api.baseten.co/v1/models * | baseten-dedicated | rows
+rest --skip-authorization-header --method get --url https://api.fireworks.ai/inference/v1/models * | fireworks-models | rows
+rest --skip-authorization-header --method get --url https://my-vllm.example.com/v1/models * | vllm-model-ids | list
+rest --skip-authorization-header --method post --url */chat/completions * | chat-completion | raw
+rest --method post --resource https://cognitiveservices.azure.com --url https://my-foundry.openai.azure.com/openai/v1/chat/completions * | chat-completion | raw
