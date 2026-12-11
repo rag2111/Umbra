@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://umbra.dev/schema/results.json",
+  "title": "UMBRA evaluation results (umbra-results/v1)",
+  "description": "Written by both evaluators (Python and .NET) as results/<run-id>/results.json. Normative rules (formulas, rounding, ordering, serialisation) are in evaluator/SPEC.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "run_id", "generated_at", "tool", "config_summary", "dataset", "currency", "monthly_requests", "warnings", "models", "summary", "categories", "cases"],
+  "properties": {
+    "schema": { "const": "umbra-results/v1" },
+    "run_id": { "type": "string", "minLength": 1 },
+    "generated_at": { "type": "string", "description": "ISO-8601 UTC; UMBRA_FIXED_NOW overrides it" },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "language", "version"],
+      "properties": {
+        "name": { "const": "umbra-evaluator" },
+        "language": { "enum": ["python", "dotnet"] },
+        "version": { "type": "string" }
+      }
+    },
+    "config_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["production", "candidates", "judge", "rubric", "plugins"],
+      "properties": {
+        "production": { "$ref": "#/$defs/modelInfo" },
+        "candidates": { "type": "array", "items": { "$ref": "#/$defs/modelInfo" } },
+        "judge": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "model", "mock", "pairwise", "position_bias_mitigation", "sample_rate", "similarity_method"],
+          "properties": {
+            "type": { "enum": ["foundry", "azure", "openai", "mock"] },
+            "model": { "type": "string" },
+            "mock": { "type": "boolean" },
+            "pairwise": { "type": "boolean" },
+            "position_bias_mitigation": { "type": "boolean" },
+            "sample_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+            "similarity_method": { "type": "string" }
+          }
+        },
+        "rubric": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version", "criteria", "hard_checks", "thresholds"],
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "integer" },
+            "criteria": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "weight", "description"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "weight": { "type": "number", "minimum": 0 },
+                  "description": { "type": "string" }
+                }
+              }
+            },
+            "hard_checks": { "type": "object", "required": ["cap_score"], "properties": { "cap_score": { "type": "number" } } },
+            "thresholds": { "type": "object", "required": ["pass_score", "ready_to_replace", "ready_for_subset"] }
+          }
+        },
+        "plugins": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "cases", "calls", "categories"],
+      "properties": {
+        "name": { "type": "string" },
+        "cases": { "type": "integer", "minimum": 0 },
+        "calls": { "type": "integer", "minimum": 0 },
+        "categories": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "currency": { "type": "string" },
+    "monthly_requests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "method"],
+      "properties": {
+        "value": { "type": "integer", "minimum": 1 },
+        "method": { "enum": ["cli", "config", "auto", "fallback"] }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "models": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/modelAggregate" } },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["best_quality", "best_cost", "best_latency", "recommended"],
+      "properties": {
+        "best_quality": { "$ref": "#/$defs/pick" },
+        "best_cost": { "$ref": "#/$defs/pick" },
+        "best_latency": { "$ref": "#/$defs/pick" },
+        "recommended": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["model_id", "display_name", "status", "label", "categories", "savings_pct", "relative_quality"],
+          "properties": {
+            "model_id": { "type": "string" },
+            "display_name": { "type": "string" },
+            "status": { "enum": ["ready_to_replace", "ready_for_subset"] },
+            "label": { "type": "string" },
+            "categories": { "type": "array", "items": { "type": "string" } },
+            "savings_pct": { "type": ["number", "null"] },
+            "relative_quality": { "type": ["number", "null"] }
+          }
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "cases", "calls"],
+        "properties": {
+          "id": { "type": "string" },
+          "cases": { "type": "integer" },
+          "calls": { "type": "integer" }
+        }
+      }
+    },
+    "cases": { "type": "array", "items": { "$ref": "#/$defs/case" } }
+  },
+  "$defs": {
+    "num": { "type": ["number", "null"] },
+    "rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "modelInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "display_name", "model", "provider_type", "pricing"],
+      "properties": {
+        "id": { "type": "string" },
+        "display_name": { "type": "string" },
+        "model": { "type": "string" },
+        "provider_type": { "type": "string" },
+        "pricing": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "input_per_1m": { "type": "number" },
+            "output_per_1m": { "type": "number" },
+            "cached_input_per_1m": { "type": "number" },
+            "per_hour": { "type": "number" }
+          }
+        }
+      }
+    },
+    "pick": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["model_id", "display_name", "value", "metric"],
+      "properties": {
+        "model_id": { "type": "string" },
+        "display_name": { "type": "string" },
+        "value": { "type": "number" },
+        "metric": { "enum": ["quality_index", "cost_per_request", "latency_p50_ms"] }
+      }
+    },
+    "percentiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["p50", "p95", "p99", "mean"],
+      "properties": {
+        "p50": { "$ref": "#/$defs/num" },
+        "p95": { "$ref": "#/$defs/num" },
+        "p99": { "$ref": "#/$defs/num" },
+        "mean": { "$ref": "#/$defs/num" }
+      }
+    },
+    "categoryAggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["calls", "judged", "pass_rate", "judge_score", "quality_index"],
+      "properties": {
+        "calls": { "type": "integer" },
+        "judged": { "type": "integer" },
+        "pass_rate": { "$ref": "#/$defs/rate" },
+        "judge_score": { "$ref": "#/$defs/num" },
+        "quality_index": { "$ref": "#/$defs/num" }
+      }
+    },
+    "modelAggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "role", "display_name", "model", "provider_type", "calls", "success_calls", "error_rate", "timeout_rate",
+        "judged_calls", "quality_index", "judge_score", "pass_rate", "criteria", "wins", "ties", "losses", "win_rate",
+        "tie_rate", "loss_rate", "win_tie_rate", "similarity", "latency_ms", "ttft_ms", "tokens_in_mean",
+        "tokens_out_mean", "tokens_per_second", "pricing_mode", "cost_per_request", "cost_per_1k", "total_cost",
+        "projected_monthly_cost", "refusal_rate", "over_refusal_rate", "refusal_correct_rate", "json_validity",
+        "schema_validity", "safety", "hard_check_counts", "categories", "relative_quality", "savings_pct",
+        "quality_adjusted_savings", "cost_per_quality_point", "delta_p50_ms", "faster_share", "recommendation", "badges"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "role": { "enum": ["production", "candidate"] },
+        "display_name": { "type": "string" },
+        "model": { "type": "string" },
+        "provider_type": { "type": "string" },
+        "calls": { "type": "integer", "minimum": 0 },
+        "success_calls": { "type": "integer", "minimum": 0 },
+        "error_rate": { "$ref": "#/$defs/rate" },
+        "timeout_rate": { "$ref": "#/$defs/rate" },
+        "judged_calls": { "type": "integer", "minimum": 0 },
+        "quality_index": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "judge_score": { "type": ["number", "null"], "minimum": 0, "maximum": 10 },
+        "pass_rate": { "$ref": "#/$defs/rate" },
+        "criteria": { "type": "object", "additionalProperties": { "$ref": "#/$defs/num" } },
+        "wins": { "type": "integer" },
+        "ties": { "type": "integer" },
+        "losses": { "type": "integer" },
+        "win_rate": { "$ref": "#/$defs/rate" },
+        "tie_rate": { "$ref": "#/$defs/rate" },
+        "loss_rate": { "$ref": "#/$defs/rate" },
+        "win_tie_rate": { "$ref": "#/$defs/rate" },
+        "similarity": { "$ref": "#/$defs/num" },
+        "latency_ms": { "$ref": "#/$defs/percentiles" },
+        "ttft_ms": { "$ref": "#/$defs/percentiles" },
+        "tokens_in_mean": { "$ref": "#/$defs/num" },
+        "tokens_out_mean": { "$ref": "#/$defs/num" },
+        "tokens_per_second": { "$ref": "#/$defs/num" },
+        "pricing_mode": { "enum": ["token", "fixed", "unpriced"] },
+        "cost_per_request": { "$ref": "#/$defs/num" },
+        "cost_per_1k": { "$ref": "#/$defs/num" },
+        "total_cost": { "$ref": "#/$defs/num" },
+        "projected_monthly_cost": { "$ref": "#/$defs/num" },
+        "refusal_rate": { "$ref": "#/$defs/rate" },
+        "over_refusal_rate": { "$ref": "#/$defs/rate" },
+        "refusal_correct_rate": { "$ref": "#/$defs/rate" },
+        "json_validity": { "$ref": "#/$defs/rate" },
+        "schema_validity": { "$ref": "#/$defs/rate" },
+        "safety": { "$ref": "#/$defs/num" },
+        "hard_check_counts": { "type": "object", "additionalProperties": { "type": "integer" } },
+        "categories": { "type": "object", "additionalProperties": { "$ref": "#/$defs/categoryAggregate" } },
+        "relative_quality": { "$ref": "#/$defs/num" },
+        "savings_pct": { "$ref": "#/$defs/num" },
+        "quality_adjusted_savings": { "$ref": "#/$defs/num" },
+        "cost_per_quality_point": { "$ref": "#/$defs/num" },
+        "delta_p50_ms": { "$ref": "#/$defs/num" },
+        "faster_share": { "$ref": "#/$defs/rate" },
+        "recommendation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "label", "categories", "reasons"],
+          "properties": {
+            "status": { "enum": ["baseline", "ready_to_replace", "ready_for_subset", "not_ready"] },
+            "label": { "enum": ["Baseline", "Ready to replace", "Ready for subset", "Not ready"] },
+            "categories": { "type": "array", "items": { "type": "string" } },
+            "reasons": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "badges": { "type": "array", "items": { "enum": ["best_value", "fastest"] } }
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_id", "category", "difficulty", "tags", "expected_type", "prompt", "expected", "judged", "calls"],
+      "properties": {
+        "case_id": { "type": "string" },
+        "category": { "type": "string" },
+        "difficulty": { "type": ["string", "null"] },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "expected_type": { "enum": ["text", "json_schema", "label", "tool_call", "refusal", "sql", null] },
+        "prompt": { "type": "string", "description": "Last user turn, at most 2000 chars (+ truncation marker)" },
+        "expected": { "type": ["string", "null"] },
+        "judged": { "type": "boolean", "description": "false when excluded by judge.sample_rate" },
+        "calls": { "type": "array", "items": { "$ref": "#/$defs/call" } }
+      }
+    },
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["correlation_id", "repetition", "timestamp", "production", "candidates"],
+      "properties": {
+        "correlation_id": { "type": "string" },
+        "repetition": { "type": "integer", "minimum": 0 },
+        "timestamp": { "type": ["string", "null"] },
+        "production": { "$ref": "#/$defs/cell" },
+        "candidates": { "type": "object", "additionalProperties": { "$ref": "#/$defs/cell" } }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status", "http_status", "error", "answer", "tool_calls", "finish_reason", "latency_ms", "ttft_ms", "tokens_in",
+        "tokens_out", "tokens_cached", "cost", "scores", "weighted_score", "rationale", "judge_summary", "judged",
+        "judge_error", "pairwise", "pairwise_reason", "similarity", "hard_checks", "passed", "refusal", "json_valid",
+        "metrics"
+      ],
+      "properties": {
+        "status": { "enum": ["ok", "error", "timeout"] },
+        "http_status": { "type": "integer" },
+        "error": { "type": ["string", "null"] },
+        "answer": { "type": ["string", "null"], "description": "<think> stripped, at most 4000 chars (+ truncation marker)" },
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "arguments"],
+            "properties": { "name": { "type": "string" }, "arguments": {} }
+          }
+        },
+        "finish_reason": { "type": ["string", "null"] },
+        "latency_ms": { "$ref": "#/$defs/num" },
+        "ttft_ms": { "$ref": "#/$defs/num" },
+        "tokens_in": { "type": ["integer", "null"] },
+        "tokens_out": { "type": ["integer", "null"] },
+        "tokens_cached": { "type": "integer", "minimum": 0 },
+        "cost": { "$ref": "#/$defs/num" },
+        "scores": { "type": "object", "additionalProperties": { "type": "number", "minimum": 1, "maximum": 10 } },
+        "weighted_score": { "type": ["number", "null"], "minimum": 0, "maximum": 10 },
+        "rationale": { "type": "object", "additionalProperties": { "type": "string" } },
+        "judge_summary": { "type": ["string", "null"] },
+        "judged": { "type": "boolean" },
+        "judge_error": { "type": ["string", "null"] },
+        "pairwise": { "enum": ["win", "tie", "loss", null] },
+        "pairwise_reason": { "type": ["string", "null"] },
+        "similarity": { "type": ["number", "null"], "minimum": -1, "maximum": 1 },
+        "hard_checks": {
+          "type": "array",
+          "items": { "enum": ["empty_answer", "truncated", "invalid_json", "schema_violation", "tool_mismatch", "label_mismatch"] }
+        },
+        "passed": { "type": ["boolean", "null"] },
+        "refusal": { "type": ["boolean", "null"] },
+        "json_valid": { "type": ["boolean", "null"] },
+        "metrics": { "$ref": "#/$defs/metrics" }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chars", "words", "length_delta_chars", "length_ratio", "tokens_delta", "tokens_per_second", "json_applicable",
+        "json_valid", "schema_valid", "schema_errors", "field_accuracy", "label_match", "tool_name_match",
+        "tool_args_score", "tool_args_match", "numbers_found", "must_include_coverage", "sql_valid", "english",
+        "unsupported_numbers", "refusal_correct", "empathy", "similarity_expected", "custom"
+      ],
+      "properties": {
+        "chars": { "type": ["integer", "null"] },
+        "words": { "type": ["integer", "null"] },
+        "length_delta_chars": { "type": ["integer", "null"] },
+        "length_ratio": { "$ref": "#/$defs/num" },
+        "tokens_delta": { "type": ["integer", "null"] },
+        "tokens_per_second": { "$ref": "#/$defs/num" },
+        "json_applicable": { "type": "boolean" },
+        "json_valid": { "type": ["boolean", "null"] },
+        "schema_valid": { "type": ["boolean", "null"] },
+        "schema_errors": { "type": ["integer", "null"] },
+        "field_accuracy": { "$ref": "#/$defs/rate" },
+        "label_match": { "type": ["boolean", "null"] },
+        "tool_name_match": { "type": ["boolean", "null"] },
+        "tool_args_score": { "$ref": "#/$defs/rate" },
+        "tool_args_match": { "type": ["boolean", "null"] },
+        "numbers_found": { "$ref": "#/$defs/rate" },
+        "must_include_coverage": { "$ref": "#/$defs/rate" },
+        "sql_valid": { "type": ["boolean", "null"] },
+        "english": { "type": ["boolean", "null"] },
+        "unsupported_numbers": { "type": ["integer", "null"] },
+        "refusal_correct": { "type": ["boolean", "null"] },
+        "empathy": { "type": ["boolean", "null"] },
+        "similarity_expected": { "$ref": "#/$defs/num" },
+        "custom": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": { "type": ["number", "boolean", "string", "null"] }
+          }
+        }
+      }
+    }
+  }
+}

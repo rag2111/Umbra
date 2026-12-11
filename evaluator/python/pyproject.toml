@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "umbra-evaluator"
+version = "1.0.0"
+description = "UMBRA evaluator: LLM-as-judge scoring, latency and cost comparison of candidate models against production on captured traffic"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = ["pyyaml>=6.0"]
+
+[project.optional-dependencies]
+azure = ["azure-identity>=1.15", "azure-storage-blob>=12.19", "azure-cosmos>=4.5"]
+test = ["pytest>=8"]
+
+[project.scripts]
+umbra-evaluator = "umbra_evaluator.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
