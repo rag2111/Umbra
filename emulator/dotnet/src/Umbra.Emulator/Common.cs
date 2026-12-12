@@ -103,7 +103,7 @@ public static class Common
             string model = Py.Truthy(Py.Or(c.Get("model_name"), c.Get("model"), c.Get("deployment_name")))
                 ? Py.Str(Py.Or(c.Get("model_name"), c.Get("model"), c.Get("deployment_name")))
                 : Py.Str(Py.Require(c, "id"));
-            models.Add(new SimModel(id, "candidate", model, Py.Str(Py.Or(c.Get("type"), "selfhosted")), Profile.From(c.Get("dry_run"))));
+            models.Add(new SimModel(id, "candidate", model, Py.Str(Py.Or(c.Get("type"), "external")), Profile.From(c.Get("dry_run"))));
         }
         return models;
     }

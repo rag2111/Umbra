@@ -102,7 +102,7 @@ escaped (non-ASCII, `/`, `<`, U+2028 are written raw, UTF-8 encoded). Lone surro
 * `production`: `type`, `display_name`, `model_name`, `deployment_name`, `model`, `pricing`, `foundry_account_name`.
   Production model id is always `production`; `display_name` = `display_name` ‖ `model_name` ‖ `deployment_name` ‖ `"production"`;
   `model` = `model_name` ‖ `deployment_name` ‖ `model` ‖ `"production"`; `provider_type` = `type` ‖ `foundry`.
-* `candidates[]`: `id`, `type` (→ `provider_type`, default `selfhosted`), `enabled` (default true),
+* `candidates[]`: `id`, `type` (→ `provider_type`, default `external`), `enabled` (default true),
   `display_name` (default `id`), `model_name` ‖ `model` ‖ `deployment_name` ‖ `id` (→ `model`), `pricing`, `dry_run`.
 * `judge`: `type`, `deployment_name`, `model`, `foundry_account_name`, `endpoint`, `api_version`, `api_key_env`,
   `embeddings_deployment`, `rubric`, `temperature`, `workers`.
@@ -644,7 +644,7 @@ Inputs: config, dataset (file order; `--limit N` keeps the first N cases), `seed
   `yyyy-MM-ddTHH:mm:ss.fffZ`.
 * Record base: `schema umbra-capture/v1`, `run_id dry-run-<seed>`, `role`, `correlation_id`, `request_id`, `case_id`,
   `repetition`, `timestamp`, `model_id`, `model`, `provider_type` (production: `external` when `type: external`
-  else `foundry`; candidates: `type` ‖ `selfhosted`), `stream false`, `attempts 1`; production also
+  else `foundry`; candidates: `type` ‖ `external`), `stream false`, `attempts 1`; production also
   `request = {model: deployment_name ‖ model_name ‖ "production", messages, max_tokens?, tools?, response_format?}`.
 * **Error**: `U(..,"error") < error_rate`: `e = U(..,"errkind")`; `e < 0.5` → 429 `rate limited (simulated)`,
   `total = round1(50 + 100·U("lat"))`; `e < 0.8` → 500 `internal server error (simulated)`,

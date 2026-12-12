@@ -7,36 +7,39 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 usage() {
   cat <<'EOF'
 Usage: ./umbra.sh candidates list   [--config <file>] [--output table|json]
-       ./umbra.sh candidates add    --id <id> --type foundry|fireworks|baseten|selfhosted [options]
+       ./umbra.sh candidates add    --id <id> --type foundry|fireworks-foundry|baseten-foundry|custom-foundry|external [options]
        ./umbra.sh candidates remove --id <id>
        ./umbra.sh candidates test   --id <id> [--prompt "..."] [--max-tokens 64] [--vault <name>]
 
 list     Table of candidates: id, type, model / deployment, enabled, pricing.
 add      Appends a candidate block at the end of the candidates list (comments are preserved; fails when the
          id already exists). Options:
-           --model <name>            Provider model id (fireworks / baseten / selfhosted)
-           --base-url <url>          OpenAI-compatible base URL (default per provider for fireworks / baseten)
-           --deployment <name>       Foundry deployment name (foundry, fireworks with --hosting foundry)
+           --model <name>            Endpoint model id (external; custom-foundry with --base-url)
+           --base-url <url>          OpenAI-compatible base URL (external; custom-foundry managed compute endpoint)
+           --deployment <name>       Foundry deployment name (foundry / fireworks-foundry / baseten-foundry;
+                                     custom-foundry existing deployment)
            --account <name>          Foundry account (default production.foundry_account_name)
            --account-rg <rg>         Foundry account resource group (default production.foundry_resource_group)
-           --api-key-secret <name>   Key Vault secret with the API key (default <type>-api-key)
+           --project <name>          Foundry project (default production.project_name)
+           --location <region>       Region for resources deploy creates (default production.location / umbra.location)
+           --api-key-secret <name>   Key Vault secret with the API key (external / custom-foundry endpoint;
+                                     default <id>-api-key)
            --input-price <n>         Price per 1M input tokens
            --output-price <n>        Price per 1M output tokens
            --per-hour <n>            Fixed hosting cost per hour (instead of token prices)
-           --hosting direct|foundry  Fireworks hosting (foundry = Fireworks model deployed on Foundry)
-           --create                  Let Terraform create the Foundry deployment (needs quota)
-           --model-name <name>       Catalog model name (foundry; default = deployment)
-           --model-version <v>       Catalog model version (with --create)
-           --model-format <f>        Catalog model format (with --create; OpenAI, Fireworks, ...)
-           --sku <sku>               Deployment SKU (with --create; default GlobalStandard)
-           --capacity <n>            Capacity in thousands of TPM or PTU (with --create)
+           --no-create               create: false - account, project and deployment must already exist
+           --model-name <name>       Catalog model name (Foundry types; default = --model, else the deployment)
+           --model-version <v>       Catalog model version (used when deploy creates the deployment)
+           --model-format <f>        Catalog model format (default OpenAI | Fireworks | Baseten per type)
+           --sku <sku>               Deployment SKU (default GlobalStandard)
+           --capacity <n>            Capacity in thousands of TPM or PTU (default 50)
            --disabled                Add the candidate with enabled: false
 remove   Removes the candidate block (and the comment lines attached to it). The last candidate cannot be removed.
 test     Sends one chat completion to the candidate and prints status, latency (ms), tokens, cost estimate and
          the first 200 characters of the answer. Foundry: az rest --resource https://cognitiveservices.azure.com
          to https://<account>.openai.azure.com/openai/v1/chat/completions (Entra ID). Others: az rest
          --skip-authorization-header with the key from Key Vault (or FIREWORKS_API_KEY / BASETEN_API_KEY /
-         SELFHOSTED_API_KEY), passed through a temporary 600 headers file.
+         EXTERNAL_API_KEY by provider family), passed through a temporary 600 headers file.
            --prompt <text>           Prompt (default: "Reply with one short sentence: are you ready?")
            --max-tokens <n>          max_tokens (default 64)
            --vault <name>            Key Vault holding the API keys
@@ -94,7 +97,6 @@ cmd_list() {
   add_table "Candidates ($UMBRA_CONFIG_PATH)" "ID" "Type" "Model / deployment" "Enabled" "Pricing"
   for ((i = 0; i < n; i++)); do
     id=$(cand_get "$i" id); type=$(cand_get "$i" type)
-    [[ "$type" == "fireworks" && "$(cand_get "$i" hosting direct)" == "foundry" ]] && type="fireworks (foundry)"
     model=$(cand_model "$i")
     en=$(cfg_bool "candidates.$i.enabled" true)
     add_row "$id" "$type" "$model" "$en" "$(pricing_label "candidates.$i")"
@@ -106,22 +108,26 @@ cmd_list() {
 cmd_add() {
   [[ -z "$A_ID" ]] && die_usage "--id is required"
   [[ -z "$A_TYPE" ]] && die_usage "--type is required"
-  in_list "$A_TYPE" foundry fireworks baseten selfhosted || die_usage "--type must be foundry, fireworks, baseten or selfhosted"
+  in_list "$A_TYPE" "${CANDIDATE_TYPES[@]}" || die_usage "--type must be one of: ${CANDIDATE_TYPES[*]}"
   [[ "$A_ID" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || die_usage "--id must be 1-40 lowercase letters, digits or '-'"
-  [[ -z "$A_HOSTING" || "$A_HOSTING" == "direct" || "$A_HOSTING" == "foundry" ]] || die_usage "--hosting must be direct or foundry"
   local v
   for v in "$A_IN" "$A_OUT" "$A_PH" "$A_CAP"; do [[ -z "$v" ]] || is_number "$v" || die_usage "prices and capacity must be numbers (got '$v')"; done
-  local foundry=0
-  [[ "$A_TYPE" == "foundry" || ( "$A_TYPE" == "fireworks" && "$A_HOSTING" == "foundry" ) ]] && foundry=1
-  if (( foundry )); then
-    [[ -z "$A_DEP" ]] && die_usage "--deployment is required for $A_TYPE${A_HOSTING:+ (hosting $A_HOSTING)} candidates"
-  else
-    [[ -z "$A_MODEL" ]] && die_usage "--model is required for $A_TYPE candidates"
-    [[ -z "$A_URL" ]] && A_URL=$(provider_default_base_url "$A_TYPE")
-    [[ -z "$A_URL" ]] && die_usage "--base-url is required for $A_TYPE candidates"
-    [[ "$A_URL" =~ ^https?:// ]] || die_usage "--base-url must start with http:// or https://"
+  # mode: provisioned (Foundry deployment deploy may create) | deployment (existing custom-foundry) | endpoint
+  local mode=endpoint
+  if in_list "$A_TYPE" "${FOUNDRY_PROVISIONED_TYPES[@]}"; then mode=provisioned
+  elif [[ "$A_TYPE" == "custom-foundry" && -z "$A_URL" ]]; then mode=deployment; fi
+  case "$mode" in
+    provisioned|deployment) [[ -z "$A_DEP" ]] && die_usage "--deployment is required for $A_TYPE candidates${A_URL:+ (or --base-url + --model for custom-foundry)}" ;;
+    endpoint)
+      [[ -z "$A_MODEL" ]] && die_usage "--model is required for $A_TYPE candidates with --base-url"
+      [[ -z "$A_URL" ]] && die_usage "--base-url is required for $A_TYPE candidates"
+      [[ "$A_URL" =~ ^https?:// ]] || die_usage "--base-url must start with http:// or https://" ;;
+  esac
+  if [[ "$mode" != "provisioned" ]]; then
+    [[ -n "$A_NOCREATE$A_PROJECT$A_LOCATION$A_MVERSION$A_MFORMAT$A_SKU$A_CAP" ]] &&
+      die_usage "--no-create, --project, --location, --model-version/format, --sku and --capacity only apply to foundry / fireworks-foundry / baseten-foundry"
   fi
-  [[ -n "$A_CREATE" && $foundry -eq 0 ]] && die_usage "--create only applies to Foundry deployments"
+  [[ "$mode" == "endpoint" && -n "$A_ACCOUNT$A_RG" ]] && die_usage "--account / --account-rg do not apply to $A_TYPE candidates with --base-url"
 
   cfg_load
   if cand_index "$A_ID" >/dev/null; then
@@ -139,27 +145,26 @@ cmd_add() {
   B+=("${IND}- id: $A_ID")
   B+=("${k}type: $A_TYPE")
   [[ -n "$A_DISABLED" ]] && B+=("${k}enabled: false")
-  [[ "$A_TYPE" == "fireworks" && -n "$A_HOSTING" ]] && B+=("${k}hosting: $A_HOSTING")
-  if (( foundry )); then
-    [[ -n "$A_ACCOUNT" ]] && B+=("${k}foundry_account_name: $(yaml_scalar "$A_ACCOUNT")")
+  if [[ "$mode" != "endpoint" ]]; then
     [[ -n "$A_RG" ]] && B+=("${k}foundry_resource_group: $(yaml_scalar "$A_RG")")
+    [[ -n "$A_ACCOUNT" ]] && B+=("${k}foundry_account_name: $(yaml_scalar "$A_ACCOUNT")")
+    [[ -n "$A_PROJECT" ]] && B+=("${k}project_name: $(yaml_scalar "$A_PROJECT")")
+    [[ -n "$A_LOCATION" ]] && B+=("${k}location: $(yaml_scalar "$A_LOCATION")")
     B+=("${k}deployment_name: $(yaml_scalar "$A_DEP")")
-    B+=("${k}model_name: $(yaml_scalar "${A_MNAME:-${A_MODEL:-$A_DEP}}")")
-    if [[ -n "$A_CREATE" ]]; then
-      B+=("${k}create: true")
+    if [[ "$mode" == "provisioned" ]]; then
+      B+=("${k}model_name: $(yaml_scalar "${A_MNAME:-${A_MODEL:-$A_DEP}}")")
+      [[ -n "$A_NOCREATE" ]] && B+=("${k}create: false")
       [[ -n "$A_MFORMAT" ]] && B+=("${k}model_format: $(yaml_scalar "$A_MFORMAT")")
       [[ -n "$A_MVERSION" ]] && B+=("${k}model_version: \"$A_MVERSION\"")
-      B+=("${k}sku: ${A_SKU:-GlobalStandard}")
+      [[ -n "$A_SKU" ]] && B+=("${k}sku: $A_SKU")
       [[ -n "$A_CAP" ]] && B+=("${k}capacity: $A_CAP")
+    else
+      [[ -n "$A_MNAME" ]] && B+=("${k}model_name: $(yaml_scalar "$A_MNAME")")
     fi
   else
     B+=("${k}model: $(yaml_scalar "$A_MODEL")")
     B+=("${k}base_url: $(yaml_scalar "$A_URL")")
-    if [[ "$A_TYPE" == "selfhosted" ]]; then
-      [[ -n "$A_SECRET" ]] && B+=("${k}auth: { header: Authorization, secret: $(yaml_scalar "$A_SECRET"), prefix: \"Bearer \" }")
-    else
-      B+=("${k}api_key_secret: $(yaml_scalar "${A_SECRET:-$A_TYPE-api-key}")")
-    fi
+    [[ -n "$A_SECRET" ]] && B+=("${k}api_key_secret: $(yaml_scalar "$A_SECRET")")
   fi
   if [[ -n "$A_PH" ]]; then
     B+=("${k}pricing: { per_hour: $A_PH }")
@@ -180,8 +185,11 @@ cmd_add() {
   if [[ -z "$A_PH" && -z "$A_IN" && -z "$A_OUT" ]]; then
     warn candidates "pricing" "no price given - '$A_ID' is reported as unpriced (use --input-price/--output-price or --per-hour)"
   fi
-  if (( ! foundry )); then
-    info candidates "next steps" "./umbra.sh provider register --provider $A_TYPE ; ./umbra.sh candidates test --id $A_ID ; ./umbra.sh deploy"
+  if [[ "$mode" == "endpoint" ]]; then
+    local fam
+    fam=$(cand_provider "$(cand_index "$A_ID")")
+    [[ "$fam" == "foundry" ]] && fam=external
+    info candidates "next steps" "./umbra.sh provider register --provider $fam ; ./umbra.sh candidates test --id $A_ID ; ./umbra.sh deploy"
   else
     info candidates "next steps" "./umbra.sh check foundry ; ./umbra.sh candidates test --id $A_ID ; ./umbra.sh deploy"
   fi
@@ -273,7 +281,8 @@ cmd_test() {
     local key="" secret header prefix envname authmode
     secret=$(cand_secret "$i"); header=$(cand_auth_header "$i"); prefix=$(cand_auth_prefix "$i")
     authmode=$(cand_get "$i" auth); [[ "$(cfg_kind "candidates.$i.auth")" == "map" ]] && authmode=""
-    envname=$(provider_key_env "$type")
+    envname=$(provider_key_env "$(cand_provider "$i")")
+    [[ -z "$envname" ]] && envname=EXTERNAL_API_KEY
     [[ "$authmode" == "none" ]] && header=none
     if [[ "${header,,}" != "none" ]]; then
       if [[ -n "${!envname:-}" ]]; then
@@ -281,12 +290,12 @@ cmd_test() {
       elif [[ -n "$secret" ]] && vault_resolve "$A_VAULT" && kv_secret_get "$UMBRA_VAULT" "$secret" && ! is_placeholder_secret "$UMBRA_SECRET"; then
         key=$UMBRA_SECRET
       else
-        fail candidates "test $A_ID" "no usable API key (Key Vault secret ${secret:-?} or \$$envname) - run: ./umbra.sh provider register --provider $type"
+        fail candidates "test $A_ID" "no usable API key (Key Vault secret ${secret:-?} or \$$envname) - run: ./umbra.sh provider register --provider $(lower "${envname%%_*}")"
         rm -f "$bf"
         umbra_finish
       fi
     fi
-    url="$(cand_get "$i" base_url "$(provider_default_base_url "$type")")"
+    url="$(cand_get "$i" base_url)"
     url="${url%/}/chat/completions"
     t0=$(now_ms)
     rest_external post "$url" "$header" "$prefix$key" --body "@$bf"
@@ -328,7 +337,7 @@ cmd_test() {
 main() {
   local action=""
   A_ID=""; A_TYPE=""; A_MODEL=""; A_URL=""; A_DEP=""; A_ACCOUNT=""; A_RG=""; A_SECRET=""; A_IN=""; A_OUT=""; A_PH=""
-  A_HOSTING=""; A_CREATE=""; A_MNAME=""; A_MVERSION=""; A_MFORMAT=""; A_SKU=""; A_CAP=""; A_DISABLED=""
+  A_NOCREATE=""; A_PROJECT=""; A_LOCATION=""; A_MNAME=""; A_MVERSION=""; A_MFORMAT=""; A_SKU=""; A_CAP=""; A_DISABLED=""
   A_PROMPT="Reply with one short sentence: are you ready?"; A_MAXTOK=64; A_VAULT=""
   umbra_normalize_args "$@"
   set -- "${UMBRA_ARGS[@]}"
@@ -346,8 +355,9 @@ main() {
       --input-price) need_value "$@"; A_IN=$2; shift 2 ;;
       --output-price) need_value "$@"; A_OUT=$2; shift 2 ;;
       --per-hour) need_value "$@"; A_PH=$2; shift 2 ;;
-      --hosting) need_value "$@"; A_HOSTING=${2,,}; shift 2 ;;
-      --create) A_CREATE=1; shift ;;
+      --no-create) A_NOCREATE=1; shift ;;
+      --project) need_value "$@"; A_PROJECT=$2; shift 2 ;;
+      --location) need_value "$@"; A_LOCATION=$2; shift 2 ;;
       --model-name) need_value "$@"; A_MNAME=$2; shift 2 ;;
       --model-version) need_value "$@"; A_MVERSION=$2; shift 2 ;;
       --model-format) need_value "$@"; A_MFORMAT=$2; shift 2 ;;

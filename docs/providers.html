@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="UMBRA">
   <meta property="og:title" content="Providers · UMBRA">
   <meta property="og:description" content="Add candidate models to UMBRA: Azure AI Foundry with managed identity, Fireworks AI (direct API or Fireworks on Foundry), Baseten Model APIs and dedicated deployments, and self-hosted vLLM, TGI or Ollama — plus the OpenAI-compatible contract and body normalisation.">
-  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta property="og:image" content="assets/umbra-og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/umbra-mark.png">
@@ -67,38 +67,39 @@
               <thead><tr><th scope="col">Type</th><th scope="col">Auth</th><th scope="col">Pricing</th><th scope="col">Shadow modes</th><th scope="col">Data leaves Azure?</th></tr></thead>
               <tbody>
                 <tr><th scope="row"><code>foundry</code></th><td>Managed identity (default) or key</td><td>Per token</td><td>eventhub, apim-fanout</td><td>No <span class="muted">(within your Azure tenant)</span></td></tr>
-                <tr><th scope="row"><code>fireworks</code> · <code>hosting: direct</code></th><td>API key (Key Vault)</td><td>Per token</td><td>eventhub, apim-fanout</td><td><strong>Yes</strong> — Fireworks AI</td></tr>
-                <tr><th scope="row"><code>fireworks</code> · <code>hosting: foundry</code></th><td>Managed identity</td><td>Per token</td><td>eventhub, apim-fanout</td><td>Served via Foundry, <strong>outside the EU Data Boundary</strong></td></tr>
-                <tr><th scope="row"><code>baseten</code></th><td>API key (Key Vault)</td><td>Per token (Model APIs) or per hour (dedicated)</td><td>eventhub, apim-fanout</td><td><strong>Yes</strong> — Baseten</td></tr>
-                <tr><th scope="row"><code>selfhosted</code></th><td>Any header, or none</td><td>Per hour (or per token)</td><td>eventhub; apim-fanout if HTTPS-reachable from APIM</td><td>Depends where you host it</td></tr>
+                <tr><th scope="row"><code>fireworks-foundry</code></th><td>Managed identity</td><td>Per token</td><td>eventhub, apim-fanout</td><td>Served via Foundry, <strong>outside the EU Data Boundary</strong></td></tr>
+                <tr><th scope="row"><code>baseten-foundry</code></th><td>Managed identity</td><td>Per token</td><td>eventhub, apim-fanout</td><td>Served via Foundry by Baseten (<strong>outside Microsoft facilities</strong>)</td></tr>
+                <tr><th scope="row"><code>custom-foundry</code></th><td>Managed identity (deployment) or key (endpoint)</td><td>Per token or per hour</td><td>eventhub, apim-fanout</td><td>No <span class="muted">(within your Azure tenant)</span></td></tr>
+                <tr><th scope="row"><code>external</code></th><td>API key (Key Vault), any header, or none</td><td>Per token or per hour</td><td>eventhub; apim-fanout if HTTPS-reachable from APIM</td><td><strong>Yes</strong> for Fireworks / Baseten APIs; depends where you host it otherwise</td></tr>
               </tbody>
             </table>
           </div>
-          <div class="callout warn"><span class="callout-title">Third-party providers receive your prompts</span><p>Fireworks and Baseten candidates receive copies of real production prompts. Get approval from your data-protection owner first, or test with synthetic data (the bundled dataset) — see <a href="security.html#data">Security → Data handling</a>.</p></div>
+          <div class="callout warn"><span class="callout-title">Third-party providers receive your prompts</span><p>Fireworks and Baseten candidates (their APIs, and their models on Foundry) receive copies of real production prompts. Get approval from your data-protection owner first, or test with synthetic data (the bundled dataset) — see <a href="security.html#data">Security → Data handling</a>.</p></div>
         </section>
 
         <section aria-labelledby="foundry">
           <h2 id="foundry">Azure AI Foundry</h2>
-          <p>Any deployment on an Azure AI Foundry (AIServices) or Azure OpenAI account — OpenAI, Microsoft, Mistral, Meta, DeepSeek, Fireworks and other catalog models.</p>
+          <p>Any catalog model on an Azure AI Foundry (AIServices) or Azure OpenAI account — OpenAI, Microsoft, Mistral, Meta, DeepSeek… (<code>type: foundry</code>; Fireworks and Baseten catalog models use <code>fireworks-foundry</code> / <code>baseten-foundry</code>).</p>
+          <h3 id="provisioning">Resource group, account, project and deployment</h3>
+          <p><code>foundry</code>, <code>fireworks-foundry</code> and <code>baseten-foundry</code> candidates take <code>foundry_resource_group</code>, <code>foundry_account_name</code>, <code>project_name</code> and <code>location</code>; each defaults to the production value, so by default a candidate lives next to production. <code>./umbra.sh deploy</code> checks all four (plus the deployment): what exists is reused unchanged, what is missing is created by Terraform (<code>create: true</code>, the default) and removed again by <code>destroy</code>. With <code>create: false</code> everything must already exist. A new account is kind <code>AIServices</code> with the account name as custom subdomain and project management enabled. You need free quota in the region for the SKU pool — <code>./umbra.sh check quota</code>.</p>
           <h3>Keyless with managed identity</h3>
           <p>By default (<code>auth: managed_identity</code>) the dispatcher's managed identity — and the APIM identity in apim-fanout mode — get <em>Cognitive Services User</em> on the account through the <code>rbac</code> module. No keys are created or stored. Use <code>auth: key</code> with <code>api_key_secret</code> only if local auth is enabled and you must use keys.</p>
-<div class="code-block"><div class="code-label">yaml — existing deployment</div><pre><code>candidates:
+<div class="code-block"><div class="code-label">yaml — on the production account (reused, or created if missing)</div><pre><code>candidates:
   - id: foundry-mini
     type: foundry
-    foundry_account_name: my-foundry
-    # foundry_resource_group: rg-ai-prod     # defaults to production.foundry_resource_group
     deployment_name: gpt-4.1-mini
     model_name: gpt-4.1-mini
+    # create: false                          # the deployment must already exist
     pricing: { input_per_1m: 0.40, output_per_1m: 1.60, cached_input_per_1m: 0.10 }</code></pre></div>
-          <h3>Let Terraform create the deployment (<code>create: true</code>)</h3>
-          <p>Set <code>create: true</code> and describe the model. The <code>candidates</code> module creates the deployment on the account; <code>destroy</code> removes it again. You need free quota in the account's region for the SKU pool.</p>
-<div class="code-block"><div class="code-label">yaml — created by Terraform</div><pre><code>  - id: foundry-phi
+<div class="code-block"><div class="code-label">yaml — own resource group / account / project, created when missing</div><pre><code>  - id: foundry-phi
     type: foundry
-    foundry_account_name: my-foundry
+    foundry_resource_group: rg-ai-candidates
+    foundry_account_name: my-foundry-cand
+    project_name: umbra-candidates
+    location: swedencentral
     deployment_name: umbra-phi-4
     model_name: Phi-4
-    create: true
-    model_format: Microsoft            # OpenAI | Microsoft | Mistral AI | Fireworks | ...
+    model_format: Microsoft            # default OpenAI
     model_version: "7"
     sku: GlobalStandard                # Standard | GlobalStandard | DataZoneStandard | ProvisionedManaged ...
     capacity: 50                       # thousands of TPM (PTUs for provisioned SKUs)
@@ -116,26 +117,26 @@
           <h2 id="fireworks">Fireworks AI</h2>
           <div class="compare">
             <div class="card">
-              <h3>Direct API <span class="badge badge-info">hosting: direct</span></h3>
+              <h3>Fireworks API <span class="badge badge-info">type: external</span></h3>
               <ul>
-                <li>Default. Calls <code>https://api.fireworks.ai/inference/v1</code> with a Fireworks API key stored in Key Vault.</li>
+                <li>Calls <code>https://api.fireworks.ai/inference/v1</code> with a Fireworks API key stored in Key Vault.</li>
                 <li>Full serverless catalog, newest models first; pay Fireworks directly.</li>
                 <li>Prompts are processed by Fireworks AI under its terms and regions.</li>
                 <li>Serverless endpoints use adaptive rate limits — expect 429s under bursts; keep <code>max_concurrency</code> modest and <code>retries</code> ≥ 2.</li>
               </ul>
             </div>
             <div class="card">
-              <h3>Fireworks on Foundry <span class="badge badge-violet">hosting: foundry</span></h3>
+              <h3>Fireworks on Foundry <span class="badge badge-violet">type: fireworks-foundry</span></h3>
               <ul>
-                <li>Fireworks catalog models deployed on your Foundry account; called keyless like any Foundry candidate; billed through Azure.</li>
-                <li>Requires the subscription feature <code>Fireworks.EnableDeploy</code>: <code>./umbra.sh provider register --provider fireworks --wait</code>.</li>
-                <li>Use <code>create: true</code> with <code>model_format: Fireworks</code> to let Terraform deploy it.</li>
+                <li>Fireworks catalog models (<code>FW-*</code>, format <code>Fireworks</code>) deployed on a Foundry account; called keyless like any Foundry candidate; billed through Azure.</li>
+                <li>Requires the subscription feature <code>Fireworks.EnableDeploy</code>: <code>./umbra.sh provider register --provider fireworks --wait</code>. <code>preflight</code> / <code>check provider</code> verify it, and <code>deploy</code> refuses to create a Fireworks deployment while it is not <code>Registered</code>.</li>
+                <li>Resource group, account, project and deployment are created when missing, like <a href="#provisioning">foundry</a>.</li>
                 <li><strong>EU Data Boundary:</strong> Fireworks models on Foundry are excluded from the EU Data Boundary — preflight warns about it.</li>
               </ul>
             </div>
           </div>
-<div class="code-block"><div class="code-label">yaml — Fireworks direct</div><pre><code>  - id: fw-llama
-    type: fireworks
+<div class="code-block"><div class="code-label">yaml — Fireworks API</div><pre><code>  - id: fw-llama
+    type: external
     display_name: "Llama 3.3 70B (Fireworks)"
     model: accounts/fireworks/models/llama-v3p3-70b-instruct
     base_url: https://api.fireworks.ai/inference/v1
@@ -143,14 +144,11 @@
     max_concurrency: 4
     retries: 3
     pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }</code></pre></div>
-<div class="code-block"><div class="code-label">yaml — Fireworks on Foundry</div><pre><code>  - id: fw-foundry-qwen
-    type: fireworks
-    hosting: foundry
-    foundry_account_name: my-foundry
-    deployment_name: fw-qwen3
-    model_name: &lt;Fireworks catalog model name&gt;
-    create: true
-    model_format: Fireworks
+<div class="code-block"><div class="code-label">yaml — Fireworks on Foundry</div><pre><code>  - id: fw-deepseek
+    type: fireworks-foundry
+    # foundry_resource_group / foundry_account_name / project_name default to production
+    deployment_name: fw-deepseek-v3
+    model_name: FW-DeepSeek-V3
     sku: GlobalStandard
     capacity: 20
     pricing: { input_per_1m: 0.0, output_per_1m: 0.0 }   # set your Azure price</code></pre></div>
@@ -167,6 +165,7 @@
 
         <section aria-labelledby="baseten">
           <h2 id="baseten">Baseten</h2>
+          <p>Baseten's own APIs are <code>type: external</code> candidates. Baseten models in the Foundry catalog (<code>B10-*</code>, format <code>Baseten</code>, feature <code>Baseten.EnableDeploy</code> — <code>./umbra.sh provider register --provider baseten --wait</code>) are <code>type: baseten-foundry</code> and behave like <a href="#provisioning">foundry</a> candidates.</p>
           <div class="compare">
             <div class="card">
               <h3>Model APIs <span class="badge badge-info">shared · per token</span></h3>
@@ -186,25 +185,48 @@
             </div>
           </div>
 <div class="code-block"><div class="code-label">yaml — Baseten</div><pre><code>  - id: bt-qwen                               # Model APIs
-    type: baseten
+    type: external
     model: &lt;baseten-model-id-or-slug&gt;
     base_url: https://inference.baseten.co/v1
     api_key_secret: baseten-api-key
     pricing: { input_per_1m: 0.20, output_per_1m: 0.80 }
 
   - id: bt-dedicated                          # dedicated deployment
-    type: baseten
+    type: external
     model: my-finetuned-model
     base_url: https://model-abcd1234.api.baseten.co/environments/production/sync/v1
     api_key_secret: baseten-api-key
     # auth: { header: Authorization, secret: baseten-api-key, prefix: "Api-Key " }   # if your endpoint expects Api-Key
-    pricing: { per_hour: 6.50 }</code></pre></div>
+    pricing: { per_hour: 6.50 }
+
+  - id: bt-glm                                # Baseten on Foundry
+    type: baseten-foundry
+    deployment_name: bt-glm
+    model_name: B10-GLM-5.3
+    pricing: { input_per_1m: 0.60, output_per_1m: 2.20 }</code></pre></div>
           <p>By default the key is sent as <code>Authorization: Bearer &lt;key&gt;</code> (the OpenAI SDK convention, accepted by Baseten's OpenAI-compatible endpoints). Override with an <code>auth</code> object if needed.</p>
         </section>
 
+        <section aria-labelledby="custom-foundry">
+          <h2 id="custom-foundry">Custom models on Foundry</h2>
+          <p><code>type: custom-foundry</code> covers fine-tuned and self-hosted models that already run in Foundry. UMBRA only references them — it never creates or changes them, and <code>create: true</code> is rejected.</p>
+<div class="code-block"><div class="code-label">yaml — custom-foundry</div><pre><code>  - id: ft-mini                               # fine-tuned deployment on a Foundry account
+    type: custom-foundry
+    deployment_name: gpt-4.1-mini-ft-support
+    # foundry_account_name / foundry_resource_group default to production
+    pricing: { input_per_1m: 0.80, output_per_1m: 3.20 }
+
+  - id: mc-llama                              # model on Foundry managed compute
+    type: custom-foundry
+    base_url: https://my-endpoint.swedencentral.inference.ml.azure.com/v1
+    model: my-llama
+    api_key_secret: mc-llama-key
+    pricing: { per_hour: 4.10 }</code></pre></div>
+        </section>
+
         <section aria-labelledby="selfhosted">
-          <h2 id="selfhosted">Self-hosted</h2>
-          <p>Anything that speaks OpenAI chat completions: <strong>vLLM</strong> (<code>vllm serve &lt;model&gt; --api-key …</code>), <strong>Hugging Face TGI</strong> (Messages API), <strong>Ollama</strong> (<code>/v1</code> compatibility), SGLang, LM Studio, llama.cpp server — on <strong>AKS</strong>, <strong>Azure Container Apps</strong> (serverless GPU), VMs or on-premises.</p>
+          <h2 id="selfhosted">External and self-hosted endpoints</h2>
+          <p><code>type: external</code> is anything that speaks OpenAI chat completions — the Fireworks and Baseten APIs above, and self-hosted servers: <strong>vLLM</strong> (<code>vllm serve &lt;model&gt; --api-key …</code>), <strong>Hugging Face TGI</strong> (Messages API), <strong>Ollama</strong> (<code>/v1</code> compatibility), SGLang, LM Studio, llama.cpp server — on <strong>AKS</strong>, <strong>Azure Container Apps</strong> (serverless GPU), VMs or on-premises.</p>
           <div class="table-wrap">
             <table>
               <caption>Auth header options (<code>auth</code>)</caption>
@@ -218,7 +240,7 @@
             </table>
           </div>
 <div class="code-block"><div class="code-label">yaml — vLLM on AKS</div><pre><code>  - id: vllm-onprem
-    type: selfhosted
+    type: external
     display_name: "Mistral Small (vLLM, 1× A100)"
     base_url: https://my-vllm.example.com/v1
     model: mistral-small                      # the --served-model-name

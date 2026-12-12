@@ -1,0 +1,7 @@
+
+== Provider external ==
+INFO  provider     candidates                     no external candidate in the configuration
+INFO  provider     azure provider                 N/A (no Azure resource provider for external)
+INFO  provider     marketplace                    N/A (no Marketplace offer configured)
+
+Summary: 0 PASS, 0 WARN, 0 FAIL, 3 INFO

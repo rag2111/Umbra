@@ -1,0 +1,120 @@
+# UMBRA configuration — single source of truth for Terraform, scripts, dispatcher, evaluator and emulator.
+# See config/umbra.config.example.yaml for every option with comments, and config/umbra.schema.json.
+umbra:
+  environment: dev
+  location: spaincentral
+  resource_group: { create: true, name: rg-umbra-dev }
+  name_prefix: umbra
+  tags: { project: umbra, owner: platform-team, SecurityControl: Ignore }
+
+production:
+  type: foundry
+  foundry_account_name: umbra-foundry
+  foundry_resource_group: rg-umbra-dev
+  project_name: umbra-project
+  deployment_name: gpt-5.4
+  model_name: gpt-5.4
+  api_version: 2024-10-21
+  sku: GlobalStandard 
+  capacity: 50
+  pricing: { input_per_1m: 2.50, output_per_1m: 10.00, cached_input_per_1m: 1.25, currency: USD }
+  dry_run: { quality: 0.93, latency_ms: 950, tokens_per_second: 85 }
+
+apim:
+  mode: new
+  name: apim-umbra
+  resource_group: rg-umbra-dev
+  sku: StandardV2
+  publisher_email: admin@contoso.com
+  publisher_name: Contoso
+  api_path: umbra/openai
+  shadow:
+    enabled: true
+    mode: eventhub
+    sampling_percent: 100
+    include_operations: [chat/completions]
+    redact_pii: false
+    max_body_chars: 60000
+
+candidates:
+  - id: foundry-mini
+    type: foundry
+    foundry_resource_group: rg-umbra-dev
+    foundry_account_name: umbra-foundry
+    project_name: umbra-project
+    deployment_name: gpt-4.1-mini
+    model_name: gpt-4.1-mini
+    sku: GlobalStandard 
+    capacity: 50
+    pricing: { input_per_1m: 0.40, output_per_1m: 1.60, cached_input_per_1m: 0.10 }
+    dry_run: { quality: 0.86, latency_ms: 520, tokens_per_second: 140 }
+
+  # - id: fw-deepseek
+  #   type: fireworks-foundry
+  #   foundry_resource_group: rg-umbra-dev
+  #   foundry_account_name: umbra-foundry-eus
+  #   project_name: umbra-project-fw
+  #   location: eastus2
+  #   deployment_name: fw-deepseek-v4-1-flash
+  #   model_name: FW-DeepSeek-V4.1-Flash
+  #   sku: GlobalStandard 
+  #   capacity: 50
+  #   pricing: { input_per_1m: 0.375, output_per_1m: 1.50, cached_input_per_1m: 0.008 }
+
+  # - id: fw-glm
+  #   type: fireworks-foundry
+  #   foundry_resource_group: rg-umbra-dev
+  #   foundry_account_name: umbra-foundry-eus
+  #   project_name: umbra-project-fw
+  #   location: eastus2
+  #   deployment_name: fw-glm-5-3
+  #   model_name: FW-GLM-5.3
+  #   sku: GlobalStandard 
+  #   capacity: 50
+  #   pricing: { input_per_1m: 1.75, output_per_1m: 5.50, cached_input_per_1m: 0.325 }
+
+  # - id: bt-glm
+  #   type: baseten-foundry
+  #   foundry_resource_group: rg-umbra-dev
+  #   foundry_account_name: umbra-foundry-wus
+  #   location: westus
+  #   project_name: umbra-project-wus
+  #   deployment_name: bt-glm
+  #   model_name: B10-GLM-5.3
+  #   sku: GlobalStandard 
+  #   capacity: 50
+  #   pricing: { input_per_1m: 1.40, output_per_1m: 4.40, cached_input_per_1m: 0.14 }
+
+  - id: nano
+    type: foundry
+    deployment_name: gpt-4.1-nano-umbra
+    model_name: gpt-4.1-nano
+    sku: GlobalStandard
+    capacity: 900
+    pricing: { input_per_1m: 0.1, output_per_1m: 0.4 }
+
+judge:
+  type: foundry
+  foundry_resource_group: rg-umbra-dev
+  foundry_account_name: umbra-foundry
+  project_name: umbra-project
+  deployment_name: judge-gpt55
+  model_name: gpt-5.5
+  sku: GlobalStandard 
+  capacity: 50
+  rubric: config/rubrics/default.yaml
+
+capture:
+  sink: eventhub
+  retention_days: 30
+  results_store: blob
+
+dispatcher:
+  hosting: function
+  default_timeout_seconds: 120
+  default_retries: 2
+  default_max_concurrency: 8
+
+evaluation:
+  monthly_requests: auto
+  output_dir: results

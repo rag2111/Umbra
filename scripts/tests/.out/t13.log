@@ -1,0 +1,28 @@
+Usage: ./umbra.sh evaluate [--lang python|dotnet] [--run-id <id>] [--input <file.jsonl|dir|blob>] [--pattern <glob>]
+                           [--rubric <file>] [--mock-judge] [--publish] [--dry-run] [--config <file>] [--output table|json]
+
+  1. --input blob (default): az storage blob download-batch --auth-mode login --account-name $UMBRA_RESULTS_ACCOUNT
+     --source $UMBRA_RESULTS_CONTAINER [--pattern <glob>] --destination .umbra/captures/<run-id>/
+  2. python: PYTHONPATH=evaluator/python/src python -m umbra_evaluator run --config <cfg> --input <captures>
+             --out results/<run-id> --run-id <run-id> [--rubric <file>] [--mock-judge] [--monthly-requests <n>]
+     dotnet: dotnet run --project evaluator/dotnet/src/Umbra.Evaluator.Cli -- run <same arguments>
+  3. --publish: az storage blob upload --auth-mode login --container-name '$web' (runs/<run-id>/index.html and
+     index.html) to the scoreboard static website account $UMBRA_SCOREBOARD_ACCOUNT
+     (Terraform output scoreboard_storage_account).
+Values come from .umbra/env (./umbra.sh env). The output directory is evaluation.output_dir (default results).
+
+Flags
+  --lang <lang>       python | dotnet (default: python when available, else dotnet)
+  --run-id <id>       Run id (default UTC yyyyMMdd-HHmmss)
+  --input <src>       blob (default), a captures .jsonl file or a directory
+  --pattern <glob>    Blob name pattern for download-batch (e.g. "2026/12/11/*")
+  --rubric <file>     Rubric override (default judge.rubric)
+  --mock-judge        Deterministic mock judge (no LLM calls)
+  --publish           Upload scoreboard.html to the static website
+  --dry-run           Print the commands without running them
+  --config <file>     Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>      table | json
+  --no-color          Disable colours
+  --help              This help
+
+Exit codes: 0 evaluated, 1 download / evaluator / publish failed, 2 prerequisites missing

@@ -1,0 +1,5 @@
+
+== Smoke test through APIM ==
+FAIL  prereq       env                            /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/empty-state/env not found - run ./umbra.sh env (after ./umbra.sh deploy)
+
+Summary: 0 PASS, 0 WARN, 1 FAIL, 0 INFO

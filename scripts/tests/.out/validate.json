@@ -1,0 +1,12 @@
+{
+  "command": "config validate",
+  "timestamp": "2026-12-12T17:06:01Z",
+  "config": "/mnt/c/SourceCode/Umbra-kit/config/umbra.config.yaml",
+  "status": "PASS",
+  "exit_code": 0,
+  "summary": { "pass": 1, "warn": 0, "fail": 0, "info": 0 },
+  "checks": [
+    { "status": "PASS", "area": "config", "check": "schema", "detail": "configuration is valid: 1 candidate(s) (foundry), apim.mode new, shadow.mode eventhub" }
+  ],
+  "tables": []
+}

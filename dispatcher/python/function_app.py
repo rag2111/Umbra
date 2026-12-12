@@ -1,8 +1,9 @@
 """Azure Functions (Python v2 model) host for the UMBRA Shadow Dispatcher: Event Hub trigger, batched."""
 
-from __future__ import annotations
-
+# No "from __future__ import annotations" here: the Functions worker reads the binding annotation at index time and
+# only accepts a real typing.List[...] (a string or a PEP 585 list[...] fails with "invalid non-type annotation").
 import logging
+from typing import List
 
 import azure.functions as func
 
@@ -38,7 +39,7 @@ def _runtime():
     consumer_group="%UMBRA_EVENTHUB_CONSUMER_GROUP%",
     cardinality=func.Cardinality.MANY,
 )
-async def umbra_shadow_dispatcher(events: list[func.EventHubEvent]) -> None:
+async def umbra_shadow_dispatcher(events: List[func.EventHubEvent]) -> None:
     cfg, dispatcher, store = _runtime()
     bodies = [e.get_body() for e in events]
     try:

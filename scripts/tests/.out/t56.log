@@ -1,0 +1,4 @@
+PASS  candidates   add                            candidate 'fw-qwen' (external) added to /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/cand.yaml
+INFO  candidates   next steps                     ./umbra.sh provider register --provider fireworks ; ./umbra.sh candidates test --id fw-qwen ; ./umbra.sh deploy
+
+Summary: 1 PASS, 0 WARN, 0 FAIL, 1 INFO

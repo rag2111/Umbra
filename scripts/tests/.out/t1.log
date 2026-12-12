@@ -1,0 +1,26 @@
+Usage: ./umbra.sh preflight [--vault <name>] [--no-report] [--config <file>] [--output table|json]
+
+Runs, in order:
+  1. config validate
+  2. check permissions
+  3. check apim
+  4. check foundry for the production account, every Foundry candidate account and the judge account
+     (accounts deploy will create - create: true - are reported as INFO with a catalog check of their deployments)
+  5. check quota --brief for umbra.location and the region of every Foundry account (existing or to create): free
+     quota for the production, candidate and judge deployments deploy would create
+  6. check provider for every provider family in the configuration (fireworks / baseten: *-foundry candidates,
+     production / judge with model_format Fireworks / Baseten, and external endpoints on their APIs - this checks the
+     subscription feature Fireworks.EnableDeploy / Baseten.EnableDeploy; external: other external candidates)
+then prints a per-area summary and the verdict READY (no FAIL) or NOT READY, and writes
+reports/preflight-<yyyy-MM-dd-HHmmss>.json: { timestamp, config, subscription, verdict, checks: [{status, area,
+check, detail}], tables: [{title, header, rows}] }.
+
+Flags
+  --vault <name>    Key Vault holding provider API keys (forwarded to check provider)
+  --no-report       Do not write the JSON report
+  --config <file>   Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>    table | json
+  --no-color        Disable colours
+  --help            This help
+
+Exit codes: 0 READY, 1 NOT READY (at least one FAIL), 2 prerequisites missing (az not installed / not signed in)

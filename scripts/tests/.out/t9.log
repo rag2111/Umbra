@@ -1,0 +1,41 @@
+Usage: ./umbra.sh candidates list   [--config <file>] [--output table|json]
+       ./umbra.sh candidates add    --id <id> --type foundry|fireworks-foundry|baseten-foundry|custom-foundry|external [options]
+       ./umbra.sh candidates remove --id <id>
+       ./umbra.sh candidates test   --id <id> [--prompt "..."] [--max-tokens 64] [--vault <name>]
+
+list     Table of candidates: id, type, model / deployment, enabled, pricing.
+add      Appends a candidate block at the end of the candidates list (comments are preserved; fails when the
+         id already exists). Options:
+           --model <name>            Endpoint model id (external; custom-foundry with --base-url)
+           --base-url <url>          OpenAI-compatible base URL (external; custom-foundry managed compute endpoint)
+           --deployment <name>       Foundry deployment name (foundry / fireworks-foundry / baseten-foundry;
+                                     custom-foundry existing deployment)
+           --account <name>          Foundry account (default production.foundry_account_name)
+           --account-rg <rg>         Foundry account resource group (default production.foundry_resource_group)
+           --project <name>          Foundry project (default production.project_name)
+           --location <region>       Region for resources deploy creates (default production.location / umbra.location)
+           --api-key-secret <name>   Key Vault secret with the API key (external / custom-foundry endpoint;
+                                     default <id>-api-key)
+           --input-price <n>         Price per 1M input tokens
+           --output-price <n>        Price per 1M output tokens
+           --per-hour <n>            Fixed hosting cost per hour (instead of token prices)
+           --no-create               create: false - account, project and deployment must already exist
+           --model-name <name>       Catalog model name (Foundry types; default = --model, else the deployment)
+           --model-version <v>       Catalog model version (used when deploy creates the deployment)
+           --model-format <f>        Catalog model format (default OpenAI | Fireworks | Baseten per type)
+           --sku <sku>               Deployment SKU (default GlobalStandard)
+           --capacity <n>            Capacity in thousands of TPM or PTU (default 50)
+           --disabled                Add the candidate with enabled: false
+remove   Removes the candidate block (and the comment lines attached to it). The last candidate cannot be removed.
+test     Sends one chat completion to the candidate and prints status, latency (ms), tokens, cost estimate and
+         the first 200 characters of the answer. Foundry: az rest --resource https://cognitiveservices.azure.com
+         to https://<account>.openai.azure.com/openai/v1/chat/completions (Entra ID). Others: az rest
+         --skip-authorization-header with the key from Key Vault (or FIREWORKS_API_KEY / BASETEN_API_KEY /
+         EXTERNAL_API_KEY by provider family), passed through a temporary 600 headers file.
+           --prompt <text>           Prompt (default: "Reply with one short sentence: are you ready?")
+           --max-tokens <n>          max_tokens (default 64)
+           --vault <name>            Key Vault holding the API keys
+
+Common flags: --config <file> (default config/umbra.config.yaml, env UMBRA_CONFIG), --output table|json,
+              --no-color, --help
+Exit codes: 0 OK, 1 failure (id exists / not found / test call failed), 2 invalid usage or prerequisites missing

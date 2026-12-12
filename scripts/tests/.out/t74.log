@@ -1,0 +1,36 @@
+
+== Environment files ==
+INFO  env          outputs                        from /mnt/c/SourceCode/Umbra-kit/scripts/tests/fixtures/tf-outputs.json
+PASS  env          gateway                        https://apim-contoso.azure-api.net/umbra/openai
+PASS  env          apim key                       primary key of APIM subscription 'umbra-clients' retrieved (masked, 24 chars)
+PASS  env          files                          /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/env and /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/env.ps1 written (mode 600)
+INFO  env          usage                          source .umbra/env   |   PowerShell: . ./.umbra/env.ps1
+
+Environment (/mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/env)
+Variable                   Value
+-------------------------  ----------------------------------------------------
+UMBRA_CONFIG               /mnt/c/SourceCode/Umbra-kit/config/umbra.config.yaml
+UMBRA_GATEWAY_URL          https://apim-contoso.azure-api.net
+UMBRA_API_PATH             umbra/openai
+UMBRA_ENDPOINT             https://apim-contoso.azure-api.net/umbra/openai
+UMBRA_APIM_NAME            apim-umbra
+UMBRA_APIM_RESOURCE_GROUP  rg-umbra-dev
+UMBRA_RESOURCE_GROUP       rg-umbra-dev
+UMBRA_KEYVAULT_NAME        kv-umbra-test
+UMBRA_KEYVAULT_URI         https://kv-umbra-test.vault.azure.net/
+UMBRA_RESULTS_ACCOUNT      stumbradev01
+UMBRA_RESULTS_CONTAINER    captures
+UMBRA_RESULTS_STORE        blob
+UMBRA_COSMOS_ENDPOINT      -
+UMBRA_SCOREBOARD_URL       https://stumbraweb01.z1.web.core.windows.net/
+UMBRA_SCOREBOARD_ACCOUNT   stumbraweb01
+UMBRA_EVENTHUB_NAMESPACE   evhns-umbra-dev
+UMBRA_EVENTHUB_NAME        umbra-requests
+UMBRA_DISPATCHER_NAME      func-umbra-dev
+UMBRA_DISPATCHER_HOSTING   function
+UMBRA_SHADOW_MODE          eventhub
+UMBRA_APPINSIGHTS_NAME     appi-umbra-dev
+UMBRA_APIM_SUBSCRIPTION    umbra-clients
+UMBRA_APIM_KEY             masked, 24 chars
+
+Summary: 3 PASS, 0 WARN, 0 FAIL, 2 INFO

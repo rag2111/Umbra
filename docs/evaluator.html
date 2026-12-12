@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="UMBRA">
   <meta property="og:title" content="Evaluator &amp; metrics · UMBRA">
   <meta property="og:description" content="How the UMBRA evaluators (Python and .NET) score candidates: rubrics, scenario weights, case overrides, hard checks, thresholds, every metric formula (quality index, pass rate, pairwise, similarity, latency, cost, savings, quality-adjusted savings), readiness badges, custom metrics and judges.">
-  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta property="og:image" content="assets/umbra-og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/umbra-mark.png">
@@ -356,9 +356,11 @@ dotnet run --project evaluator/dotnet/src/Umbra.Evaluator.Cli -- run `
             <div class="tabpanel" data-tab="foundry"><div class="code-block"><div class="code-label">yaml — Foundry (default)</div><pre><code>judge:
   type: foundry
   foundry_account_name: my-foundry       # defaults to production.foundry_account_name
-  deployment_name: gpt-4.1
-  embeddings_deployment: text-embedding-3-small   # optional
-  rubric: config/rubrics/default.yaml</code></pre></div></div>
+  # foundry_resource_group / project_name / location default to production
+  deployment_name: gpt-4.1               # created by ./umbra.sh deploy when missing (create: true)
+  # model_name: gpt-4.1                  # catalog model if created (default: model, then deployment_name)
+  embeddings_deployment: text-embedding-3-small   # optional, must exist
+  rubric: config/rubrics/default.yaml</code></pre></div><p>With <code>type: foundry</code>, <code>./umbra.sh deploy</code> reuses the judge's resource group, account, project and deployment when they exist and creates the missing ones (<code>create: true</code>, default) — see <a href="configuration.html#judge">configuration</a>.</p></div>
             <div class="tabpanel" data-tab="azure"><div class="code-block"><div class="code-label">yaml — Azure OpenAI deployment route</div><pre><code>judge:
   type: azure
   endpoint: https://my-aoai.openai.azure.com

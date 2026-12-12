@@ -1,0 +1,14 @@
+
+== Provider baseten ==
+INFO  provider     candidates                     no baseten candidate in the configuration
+PASS  provider     azure provider                 Microsoft.CognitiveServices Registered
+INFO  provider     feature Baseten.EnableDeploy   NotRegistered (only needed for baseten-foundry candidates)
+INFO  provider     marketplace                    N/A (no Marketplace offer configured)
+
+Baseten features (Microsoft.CognitiveServices)
+Feature                  State
+-----------------------  -------------
+Fireworks.EnableDeploy   NotRegistered
+Fireworks.PreviewModels  NotRegistered
+
+Summary: 1 PASS, 0 WARN, 0 FAIL, 3 INFO

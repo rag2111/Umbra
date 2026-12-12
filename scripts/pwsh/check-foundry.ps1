@@ -25,9 +25,13 @@ Usage: ./umbra.ps1 check foundry [-Name <account>] [-ResourceGroup <resource-gro
 Checks a Foundry (AIServices) / Azure OpenAI account (default: production.foundry_account_name /
 production.foundry_resource_group): exists, region, kind, endpoint, local auth disabled, public network access,
 and every deployment (model name / version / format, SKU type, capacity in TPM x1000 or PTU, RAI policy).
-Verifies that the production deployment, the foundry candidates (and Fireworks-on-Foundry candidates) and the
-judge configured on this account exist; candidates with create: true are checked against the region's model
-catalog instead (format, version, SKU, retirement, capacity <= max, EU Data Boundary, DataZone).
+Verifies the production deployment, the foundry / fireworks-foundry / baseten-foundry / custom-foundry candidates,
+the judge and their projects on this account. With create: true (default) a missing account, project or deployment
+of production, of a foundry / fireworks-foundry / baseten-foundry candidate or of the judge is reported as INFO
+(./umbra.ps1 deploy creates it); missing deployments are checked against the region's model catalog (format,
+version, SKU, retirement, capacity <= max, EU Data Boundary, DataZone) and, for Fireworks / Baseten models, the
+subscription feature Fireworks.EnableDeploy / Baseten.EnableDeploy must be Registered. custom-foundry deployments,
+the judge embeddings deployment and everything with create: false must exist.
 
 Parameters (kebab-case forms such as --name / --rg / --resource-group are accepted through ./umbra.ps1)
   -Name, -n <account>                 Foundry / Azure OpenAI account name
@@ -64,19 +68,41 @@ if (-not $Name -or -not $ResourceGroup) {
 Write-UmbraSection "Foundry account $Name ($ResourceGroup)"
 if (-not (Assert-UmbraAz)) { exit (Complete-UmbraCommand) }
 
+# Foundry targets on this account (production + foundry / fireworks-foundry / baseten-foundry candidates)
+$lname = $Name.ToLowerInvariant()
+$targets = Get-UmbraFoundryTarget
+$tk = [System.Collections.Generic.List[object]]::new()
+foreach ($t in $targets) {
+    if ($t.Account.ToLowerInvariant() -eq $lname -and $t.ResourceGroup.ToLowerInvariant() -eq $ResourceGroup.ToLowerInvariant()) { $tk.Add($t) }
+}
+
 $show = Invoke-UmbraAz @('cognitiveservices', 'account', 'show', '-n', $Name, '-g', $ResourceGroup, '--query',
-    '[location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName]', '-o', 'json')
+    '[location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)]', '-o', 'json')
 if (-not $show.Ok) {
-    if (Test-UmbraAzNotFound $show) {
-        Add-UmbraResult FAIL foundry 'exists' "$Name not found in $ResourceGroup - UMBRA never creates Foundry accounts (check production.foundry_* / foundry_account_name)"
-    } else {
+    if (-not (Test-UmbraAzNotFound $show)) {
         Add-UmbraResult FAIL foundry 'exists' "could not read $Name in ${ResourceGroup}: $(Get-UmbraAzErrorSummary $show)"
+        exit (Complete-UmbraCommand)
+    }
+    if (-not @($tk | Where-Object { $_.Create -eq 'true' })) {
+        Add-UmbraResult FAIL foundry 'exists' "$Name not found in $ResourceGroup - create it, fix foundry_account_name / foundry_resource_group, or set create: true"
+        exit (Complete-UmbraCommand)
+    }
+    $newLoc = $tk[0].Location
+    Add-UmbraResult INFO foundry 'exists' "$Name not found in $ResourceGroup - ./umbra.sh deploy will create it ($newLoc, kind AIServices) with its projects and deployments"
+    foreach ($t in $tk) {
+        if ($t.Create -eq 'true') {
+            $feat = Get-UmbraFormatFeature $t.Format
+            if ($feat) { $null = Test-UmbraFoundryFeature -Area foundry -Feature $feat -Label "$($t.Role) ($($t.Deployment))" }
+            $null = Test-UmbraCatalogModel -Area foundry -Label $t.Deployment -Region $newLoc -Model $t.Model -Format $t.Format -Version $t.Version -Sku $t.Sku -Capacity $t.Capacity
+        } else {
+            Add-UmbraResult FAIL foundry "deployment $($t.Deployment)" "$($t.Role): create: false, but the account it needs does not exist"
+        }
     }
     exit (Complete-UmbraCommand)
 }
 $l = ConvertTo-UmbraList $show.Data
 $loc = Get-UmbraCell $l 0; $kind = Get-UmbraCell $l 1; $endpoint = Get-UmbraCell $l 2; $dla = Get-UmbraCell $l 3; $pna = Get-UmbraCell $l 4
-$state = Get-UmbraCell $l 5; $asku = Get-UmbraCell $l 6; $subdomain = Get-UmbraCell $l 7
+$state = Get-UmbraCell $l 5; $asku = Get-UmbraCell $l 6; $subdomain = Get-UmbraCell $l 7; $apm = (Get-UmbraCell $l 8).ToLowerInvariant()
 $askuText = if ($asku) { $asku } else { 'n/a' }
 $stateText = if ($state) { $state } else { 'unknown' }
 Add-UmbraResult PASS foundry 'exists' "$Name in $ResourceGroup ($loc), sku $askuText, provisioning state $stateText"
@@ -118,28 +144,41 @@ foreach ($row in (ConvertTo-UmbraRow $dl.Data)) {
 }
 Add-UmbraResult INFO foundry 'deployments' "$($deps.Count) deployment(s) on $Name"
 
+# projects -------------------------------------------------------------------------------------------------------
+$seenProj = [System.Collections.Generic.List[string]]::new()
+foreach ($t in $tk) {
+    $proj = $t.Project
+    if (-not $proj -or $seenProj.Contains($proj)) { continue }
+    $seenProj.Add($proj)
+    $pr = Invoke-UmbraAz @('resource', 'show', '-g', $ResourceGroup, '--namespace', 'Microsoft.CognitiveServices', '--parent', "accounts/$Name",
+        '--resource-type', 'projects', '-n', $proj, '--query', 'id', '-o', 'json')
+    if ($pr.Ok) {
+        Add-UmbraResult PASS foundry "project $proj" "exists on $Name"
+    } elseif (-not (Test-UmbraAzNotFound $pr)) {
+        Add-UmbraResult FAIL foundry "project $proj" "could not read: $(Get-UmbraAzErrorSummary $pr)"
+    } elseif (-not (Test-UmbraFoundryCreateAllowed $targets 'Project' $proj $t.Account)) {
+        Add-UmbraResult FAIL foundry "project $proj" "not found on $Name and create: false - create it or remove project_name"
+    } elseif ($apm -ne 'true') {
+        Add-UmbraResult FAIL foundry "project $proj" "missing and $Name does not allow projects (allowProjectManagement false) - enable it or remove project_name"
+    } else {
+        Add-UmbraResult INFO foundry "project $proj" "not found on $Name - ./umbra.sh deploy will create it"
+    }
+}
+
 # expected deployments -------------------------------------------------------------------------------------------
 $expected = [System.Collections.Generic.List[object]]::new()
 $addExpected = {
     param($Role, $Dep, $Model, $Create, $Fmt, $Ver, $Sku, $Cap)
     $expected.Add([pscustomobject]@{ Role = $Role; Dep = $Dep; Model = $Model; Create = $Create; Format = $Fmt; Version = $Ver; Sku = $Sku; Capacity = $Cap })
 }
-$lname = $Name.ToLowerInvariant()
-if ((Get-UmbraConfigValue 'production.type' 'foundry') -eq 'foundry' -and (Get-UmbraConfigValue 'production.foundry_account_name').ToLowerInvariant() -eq $lname) {
-    & $addExpected 'production' (Get-UmbraConfigValue 'production.deployment_name') (Get-UmbraConfigValue 'production.model_name') 'false' '' '' '' ''
-}
+foreach ($t in $tk) { & $addExpected $t.Role $t.Deployment $t.Model $t.Create $t.Format $t.Version $t.Sku $t.Capacity }
 $n = Get-UmbraCandidateCount
 for ($i = 0; $i -lt $n; $i++) {
-    if (-not (Test-UmbraCandidateFoundry $i)) { continue }
+    if ((Get-UmbraCandidateValue $i 'type') -cne 'custom-foundry' -or -not (Test-UmbraCandidateFoundry $i)) { continue }
     if ((Get-UmbraCandidateAccount $i).ToLowerInvariant() -ne $lname) { continue }
-    $fmt = Get-UmbraCandidateValue $i 'model_format'
-    if (-not $fmt -and (Get-UmbraCandidateValue $i 'type') -eq 'fireworks') { $fmt = 'Fireworks' }
-    & $addExpected "candidate $(Get-UmbraCandidateValue $i 'id')" (Get-UmbraCandidateValue $i 'deployment_name') (Get-UmbraCandidateValue $i 'model_name' (Get-UmbraCandidateValue $i 'model')) `
-    (Get-UmbraConfigBool "candidates.$i.create" 'false') $fmt (Get-UmbraCandidateValue $i 'model_version') (Get-UmbraCandidateValue $i 'sku') (Get-UmbraCandidateValue $i 'capacity')
+    & $addExpected "candidate $(Get-UmbraCandidateValue $i 'id') (custom-foundry)" (Get-UmbraCandidateValue $i 'deployment_name') (Get-UmbraCandidateValue $i 'model_name') 'false' '' '' '' ''
 }
-$prodAcct = Get-UmbraConfigValue 'production.foundry_account_name'
-if ((Get-UmbraConfigValue 'judge.type') -eq 'foundry' -and (Get-UmbraConfigValue 'judge.foundry_account_name' $prodAcct).ToLowerInvariant() -eq $lname) {
-    if (Get-UmbraConfigValue 'judge.deployment_name') { & $addExpected 'judge' (Get-UmbraConfigValue 'judge.deployment_name') '' 'false' '' '' '' '' }
+if ((Get-UmbraConfigValue 'judge.type') -eq 'foundry' -and (Get-UmbraJudgeAccount).ToLowerInvariant() -eq $lname) {
     if (Get-UmbraConfigValue 'judge.embeddings_deployment') { & $addExpected 'judge embeddings' (Get-UmbraConfigValue 'judge.embeddings_deployment') '' 'false' '' '' '' '' }
 }
 if ($expected.Count -eq 0) { Add-UmbraResult INFO foundry 'configuration' "no configured deployment uses $Name" }
@@ -157,12 +196,14 @@ foreach ($e in $expected) {
             Add-UmbraResult PASS foundry "deployment $dep" $detail
         }
     } elseif ($e.Create -eq 'true') {
-        Add-UmbraResult INFO foundry "deployment $dep" "${role}: not deployed yet - Terraform will create it (create: true)"
+        Add-UmbraResult INFO foundry "deployment $dep" "${role}: not deployed yet - ./umbra.sh deploy will create it (create: true)"
+        $feat = Get-UmbraFormatFeature $e.Format
+        if ($feat) { $null = Test-UmbraFoundryFeature -Area foundry -Feature $feat -Label "$role ($dep)" }
         $null = Test-UmbraCatalogModel -Area foundry -Label $dep -Region $loc -Model $e.Model -Format $e.Format -Version $e.Version -Sku $e.Sku -Capacity $e.Capacity
-    } elseif ($role -eq 'production') {
-        Add-UmbraResult FAIL foundry "deployment $dep" "production deployment not found on $Name - UMBRA never creates or changes the production deployment"
+    } elseif ($role.Contains('custom-foundry') -or $role.StartsWith('judge')) {
+        Add-UmbraResult FAIL foundry "deployment $dep" "${role}: deployment not found on $Name - UMBRA never creates it; deploy it first"
     } else {
-        Add-UmbraResult FAIL foundry "deployment $dep" "${role}: deployment not found on $Name - create it or set create: true (with model_name, sku, capacity)"
+        Add-UmbraResult FAIL foundry "deployment $dep" "${role}: deployment not found on $Name and create: false - create it or set create: true"
     }
 }
 exit (Complete-UmbraCommand)

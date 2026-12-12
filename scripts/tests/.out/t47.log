@@ -1,0 +1,9 @@
+
+== Foundry account umbra-foundry (rg-umbra-dev) ==
+INFO  foundry      exists                         umbra-foundry not found in rg-umbra-dev - ./umbra.sh deploy will create it (spaincentral, kind AIServices) with its projects and deployments
+FAIL  foundry      gpt-5.4 model                  model 'gpt-5.4' (format OpenAI) is not in the spaincentral catalog (az cognitiveservices model list -l spaincentral)
+FAIL  foundry      gpt-4.1-mini sku               SKU Standard is not offered for gpt-4.1-mini 2025-04-14 in spaincentral (offered: GlobalStandard,DataZoneStandard)
+FAIL  foundry      gpt-4.1-nano-umbra retirement  gpt-35-turbo 0125 (Standard) retired on 2025-03-31
+FAIL  foundry      judge-gpt55 model              model 'gpt-5.5' (format OpenAI) is not in the spaincentral catalog (az cognitiveservices model list -l spaincentral)
+
+Summary: 0 PASS, 0 WARN, 4 FAIL, 1 INFO

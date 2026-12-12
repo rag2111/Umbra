@@ -1,0 +1,25 @@
+Usage: ./umbra.sh pricing update [--dry-run] [--config <file>] [--output table|json]
+
+Looks up the official pay-as-you-go token prices of the Foundry models used by
+  production (type foundry), candidates of type foundry / fireworks-foundry / baseten-foundry, and the judge
+  (type foundry)
+in the Azure Retail Prices API (GET https://prices.azure.com/api/retail/prices, serviceName 'Foundry Models', the
+region of the Foundry account - existing, or the location deploy creates it in -, currency
+production.pricing.currency, default USD) and writes input_per_1m, output_per_1m and cached_input_per_1m into the
+pricing block of each of them in the configuration file. Comments, layout and the other pricing keys are kept;
+a judge without a pricing block gets one (informational: the judge cost is not part of candidate savings).
+Meters are matched on the catalog model name (and the version, e.g. 2024-11-20 -> 1120, from model_version, the
+existing deployment or the catalog default), the deployment type of the sku (GlobalStandard -> global,
+DataZoneStandard -> data zone, Standard -> regional) and the token kind; batch, fine-tuning, audio, realtime and
+hosting meters are ignored. A missing cached-input price leaves cached_input_per_1m unchanged.
+Skipped (INFO): custom-foundry and external candidates, provisioned / batch SKUs, pricing with per_hour.
+Not found in the price list (WARN): the entry is left unchanged.
+
+Flags
+  --dry-run         Show official vs configured prices without writing the file
+  --config <file>   Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>    table | json
+  --no-color        Disable colours
+  --help            This help
+
+Exit codes: 0 OK (warnings allowed), 1 price list unreachable / file not updated, 2 az missing / invalid usage

@@ -1,0 +1,15 @@
+
+== Official Foundry prices (/mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/price.yaml) ==
+WARN  pricing      production                     no official global price for gpt-5.4 in spaincentral - left unchanged
+PASS  pricing      candidate foundry-mini         gpt-4.1-mini 2025-04-14 (spaincentral, global): already the official price (in 0.40, out 1.60, cached 0.10)
+WARN  pricing      judge                          no official global price for gpt-5.5 in spaincentral - left unchanged
+INFO  pricing      config                         nothing to update in /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/price.yaml
+
+Official prices per 1M tokens (USD)
+Model                    Used by                 Region        Type    Input  Cached input  Output  Result
+-----------------------  ----------------------  ------------  ------  -----  ------------  ------  ---------
+gpt-5.4                  production              spaincentral  global  -      -             -       not found
+gpt-4.1-mini 2025-04-14  candidate foundry-mini  spaincentral  global  0.40   0.10          1.60    unchanged
+gpt-5.5                  judge                   spaincentral  global  -      -             -       not found
+
+Summary: 1 PASS, 2 WARN, 0 FAIL, 1 INFO

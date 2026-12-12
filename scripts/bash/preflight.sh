@@ -13,8 +13,12 @@ Runs, in order:
   2. check permissions
   3. check apim
   4. check foundry for the production account, every Foundry candidate account and the judge account
-  5. check quota --brief for umbra.location and the region of every Foundry account
-  6. check provider for every non-Foundry provider type in the configuration (fireworks, baseten, selfhosted)
+     (accounts deploy will create - create: true - are reported as INFO with a catalog check of their deployments)
+  5. check quota --brief for umbra.location and the region of every Foundry account (existing or to create): free
+     quota for the production, candidate and judge deployments deploy would create
+  6. check provider for every provider family in the configuration (fireworks / baseten: *-foundry candidates,
+     production / judge with model_format Fireworks / Baseten, and external endpoints on their APIs - this checks the
+     subscription feature Fireworks.EnableDeploy / Baseten.EnableDeploy; external: other external candidates)
 then prints a per-area summary and the verdict READY (no FAIL) or NOT READY, and writes
 reports/preflight-<yyyy-MM-dd-HHmmss>.json: { timestamp, config, subscription, verdict, checks: [{status, area,
 check, detail}], tables: [{title, header, rows}] }.
@@ -154,7 +158,7 @@ main() {
     cand_is_foundry "$i" && _add_acct "$(cand_account "$i")" "$(cand_rg "$i")"
   done
   if [[ "$(cfg_get judge.type)" == "foundry" ]]; then
-    _add_acct "$(cfg_get judge.foundry_account_name "$(cfg_get production.foundry_account_name)")" "$(cfg_get production.foundry_resource_group)"
+    _add_acct "$(judge_account)" "$(judge_rg)"
   fi
   for a in "${accts[@]}"; do
     name=${a%%|*}; rg=${a#*|}
@@ -163,8 +167,15 @@ main() {
 
   # Quota: umbra.location + every Foundry account region -------------------------------------------------------------
   r=$(cfg_get umbra.location); [[ -n "$r" ]] && regions+=("${r,,}")
+  foundry_targets_load
+  local k
   for a in "${accts[@]}"; do
     loc=$(account_location "${a%%|*}" "${a#*|}")
+    if [[ -z "$loc" ]]; then  # not created yet: the region deploy will create it in
+      for ((k = 0; k < ${#T_ACCT[@]}; k++)); do
+        [[ "${T_ACCT[k]}|${T_RG[k]}" == "$a" ]] && { loc=${T_LOC[k]}; break; }
+      done
+    fi
     [[ -n "$loc" ]] && ! in_list "${loc,,}" "${regions[@]}" && regions+=("${loc,,}")
   done
   for r in "${regions[@]}"; do
@@ -175,9 +186,12 @@ main() {
   local -a provs=()
   local t
   for ((i = 0; i < n; i++)); do
-    t=$(cand_get "$i" type)
+    t=$(cand_provider "$i")
     [[ "$t" == "foundry" ]] && continue
     in_list "$t" "${provs[@]}" || provs+=("$t")
+  done
+  for ((k = 0; k < ${#T_FMT[@]}; k++)); do  # production / judge deployed from Fireworks or Baseten models
+    case "$(lower "${T_FMT[k]}")" in fireworks|baseten) t=$(lower "${T_FMT[k]}"); in_list "$t" "${provs[@]}" || provs+=("$t") ;; esac
   done
   for t in "${provs[@]}"; do
     if [[ -n "$vault" ]]; then run_child "Provider $t" check-provider.sh --provider "$t" --vault "$vault"

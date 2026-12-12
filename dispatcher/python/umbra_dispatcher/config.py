@@ -14,7 +14,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-PROVIDER_TYPES = ("foundry", "fireworks", "baseten", "selfhosted", "external", "mock")
+FOUNDRY_PROVISIONED_TYPES = ("foundry", "fireworks-foundry", "baseten-foundry")
+PROVIDER_TYPES = (*FOUNDRY_PROVISIONED_TYPES, "custom-foundry", "external", "mock")
 SHADOW_MODES = ("eventhub", "apim-fanout")
 
 DEFAULT_TIMEOUT_SECONDS = 120.0
@@ -41,7 +42,6 @@ class Candidate:
     request_overrides: dict[str, Any] = field(default_factory=dict)
     base_url: str = ""
     api_key_secret: str = ""
-    hosting: str = "direct"
     foundry_account_name: str = ""
     deployment_name: str = ""
     auth: Any = None
@@ -49,8 +49,12 @@ class Candidate:
 
     @property
     def uses_foundry(self) -> bool:
-        """True when the call goes to an Azure AI Foundry endpoint (foundry, or fireworks hosting: foundry)."""
-        return self.type == "foundry" or (self.type == "fireworks" and self.hosting == "foundry")
+        """True when the call goes to a Foundry account (*-foundry types; custom-foundry only without base_url)."""
+        return uses_foundry_endpoint(self.type, self.base_url)
+
+
+def uses_foundry_endpoint(ctype: str, base_url: Any) -> bool:
+    return ctype in FOUNDRY_PROVISIONED_TYPES or (ctype == "custom-foundry" and not base_url)
 
 
 @dataclass
@@ -300,23 +304,22 @@ def build_config(raw: dict[str, Any]) -> DispatcherConfig:
         seen.add(cid)
         ctype = str(c.get("type") or "foundry")
         if ctype not in PROVIDER_TYPES:
-            raise ConfigError(f"candidate {cid}: unsupported type {ctype!r}")
-        hosting = str(c.get("hosting") or "direct")
+            raise ConfigError(f"candidate {cid}: unsupported type {ctype!r} ({', '.join(PROVIDER_TYPES)})")
         deployment = str(c.get("deployment_name") or "")
         model = str(c.get("model") or "")
-        uses_foundry = ctype == "foundry" or (ctype == "fireworks" and hosting == "foundry")
+        uses_foundry = uses_foundry_endpoint(ctype, c.get("base_url"))
         if uses_foundry:
             model = deployment or model or str(c.get("model_name") or "")
         elif not model:
             model = str(c.get("model_name") or deployment or "")
         if not model and ctype != "mock":
-            raise ConfigError(f"candidate {cid}: 'model' (or deployment_name for foundry) is required")
-        if not uses_foundry and ctype not in ("mock",) and not c.get("base_url"):
-            raise ConfigError(f"candidate {cid}: 'base_url' is required for type {ctype}")
+            raise ConfigError(f"candidate {cid}: 'model' (or deployment_name for Foundry types) is required")
+        if ctype == "external" and not c.get("base_url"):
+            raise ConfigError(f"candidate {cid}: 'base_url' is required for type external")
 
         auth = c.get("auth")
         if auth is None:
-            auth = "managed_identity" if uses_foundry else ("none" if ctype == "selfhosted" and not c.get("api_key_secret") else "key")
+            auth = "managed_identity" if uses_foundry else "key"
 
         candidates.append(
             Candidate(
@@ -333,7 +336,6 @@ def build_config(raw: dict[str, Any]) -> DispatcherConfig:
                 request_overrides=dict(c.get("request_overrides") or {}),
                 base_url=str(c.get("base_url") or "").rstrip("/"),
                 api_key_secret=str(c.get("api_key_secret") or ""),
-                hosting=hosting,
                 foundry_account_name=str(c.get("foundry_account_name") or production.get("foundry_account_name") or ""),
                 deployment_name=deployment,
                 auth=auth,

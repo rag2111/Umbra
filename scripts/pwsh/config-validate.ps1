@@ -170,10 +170,13 @@ function Invoke-Validation {
     }
 
     if (Test-IsMap 'production') {
-        Assert-AllowedKey 'production' @('type', 'foundry_account_name', 'foundry_resource_group', 'project_name', 'deployment_name',
-            'model_name', 'api_version', 'base_url', 'api_key_secret', 'pricing', 'dry_run')
+        Assert-AllowedKey 'production' @('type', 'foundry_account_name', 'foundry_resource_group', 'project_name', 'location', 'create',
+            'deployment_name', 'model_name', 'model_format', 'model_version', 'sku', 'capacity', 'api_version', 'base_url', 'api_key_secret',
+            'pricing', 'dry_run')
         Assert-Required @('production.deployment_name', 'production.model_name')
         Assert-Enum 'production.type' @('foundry', 'external')
+        Assert-Boolean 'production.create'
+        Assert-Range 'production.capacity' '1' '-' 'int'
         if ((Get-UmbraConfigValue 'production.type' 'foundry') -eq 'external') {
             Assert-Required @('production.base_url')
             Assert-Pattern 'production.base_url' '^https?://' 'must start with http:// or https://'
@@ -212,6 +215,10 @@ function Invoke-Validation {
         }
     }
 
+    $deps = [System.Collections.Generic.Dictionary[string, string]]::new()
+    if ((Get-UmbraConfigValue 'production.type' 'foundry') -ceq 'foundry') {
+        $deps["$(Get-UmbraConfigValue 'production.foundry_account_name')/$(Get-UmbraConfigValue 'production.deployment_name')"] = 'production'
+    }
     $seen = @{}
     if (Test-Present 'candidates') {
         if (-not (Test-IsList 'candidates')) {
@@ -223,8 +230,8 @@ function Invoke-Validation {
                 $p = "candidates.$i"
                 if (-not (Test-IsMap $p)) { Add-ValidationFailure $p 'must be a mapping'; continue }
                 Assert-AllowedKey $p @('id', 'type', 'enabled', 'display_name', 'model', 'base_url', 'api_key_secret', 'auth', 'foundry_account_name',
-                    'foundry_resource_group', 'deployment_name', 'model_name', 'create', 'model_format', 'model_version', 'sku', 'capacity',
-                    'api_version', 'hosting', 'timeout_seconds', 'retries', 'max_concurrency', 'min_max_tokens', 'drop_params', 'request_overrides',
+                    'foundry_resource_group', 'project_name', 'location', 'deployment_name', 'model_name', 'create', 'model_format', 'model_version',
+                    'sku', 'capacity', 'api_version', 'timeout_seconds', 'retries', 'max_concurrency', 'min_max_tokens', 'drop_params', 'request_overrides',
                     'pricing', 'dry_run', 'marketplace', 'account_id')
                 Assert-Required @("$p.id", "$p.type")
                 $id = Get-UmbraConfigValue "$p.id"; $type = Get-UmbraConfigValue "$p.type"
@@ -233,13 +240,12 @@ function Invoke-Validation {
                     if ($seen.ContainsKey($id)) { Add-ValidationFailure "$p.id" "duplicate candidate id '$id'" }
                     $seen[$id] = $true
                 }
-                Assert-Enum "$p.type" @('foundry', 'fireworks', 'baseten', 'selfhosted')
+                Assert-Enum "$p.type" (Get-UmbraCandidateTypeList)
                 Assert-Boolean "$p.enabled"; Assert-Boolean "$p.create"
                 Assert-Pattern "$p.base_url" '^https?://' 'must start with http:// or https://'
                 Assert-Enum "$p.sku" @('Standard', 'GlobalStandard', 'DataZoneStandard', 'ProvisionedManaged', 'GlobalProvisionedManaged',
                     'DataZoneProvisionedManaged', 'GlobalBatch')
                 Assert-Range "$p.capacity" '1' '-' 'int'
-                Assert-Enum "$p.hosting" @('direct', 'foundry')
                 Assert-Range "$p.timeout_seconds" '1' '600'
                 Assert-Range "$p.retries" '0' '10' 'int'
                 Assert-Range "$p.max_concurrency" '1' '256' 'int'
@@ -262,14 +268,37 @@ function Invoke-Validation {
                         Add-ValidationFailure "$p.marketplace" 'must be a mapping { publisher, offer, plan }'
                     }
                 }
-                $hosting = Get-UmbraConfigValue "$p.hosting" 'direct'
-                switch ($type) {
-                    'foundry' { Assert-Required @("$p.deployment_name") }
-                    { $_ -in @('baseten', 'selfhosted') } { Assert-Required @("$p.base_url", "$p.model") }
-                    'fireworks' { if ($hosting -eq 'foundry') { Assert-Required @("$p.deployment_name") } else { Assert-Required @("$p.model") } }
+                switch -CaseSensitive ($type) {
+                    { $_ -in @('foundry', 'fireworks-foundry', 'baseten-foundry') } {
+                        Assert-Required @("$p.deployment_name", "$p.model_name")
+                        if (-not (Get-UmbraCandidateAccount $i) -or -not (Get-UmbraCandidateResourceGroup $i)) {
+                            Add-ValidationFailure "$p.foundry_account_name" 'required (with foundry_resource_group) when production is not type foundry'
+                        }
+                        foreach ($k in @('base_url', 'model')) {
+                            if (Test-Present "$p.$k") { Add-ValidationWarning "$p.$k" "ignored for type $type (called through the Foundry deployment)" }
+                        }
+                    }
+                    'custom-foundry' {
+                        if (Test-Present "$p.base_url") { Assert-Required @("$p.model") }
+                        else {
+                            Assert-Required @("$p.deployment_name")
+                            if (-not (Get-UmbraCandidateAccount $i)) { Add-ValidationFailure "$p.foundry_account_name" 'required when production is not type foundry' }
+                        }
+                    }
+                    'external' { Assert-Required @("$p.base_url", "$p.model") }
                 }
-                if ((Get-UmbraConfigBool "$p.create" 'false') -eq 'true' -and -not (Test-UmbraCandidateFoundry $i)) {
-                    Add-ValidationWarning "$p.create" 'create: true only applies to Foundry deployments (type foundry or fireworks hosting: foundry)'
+                if ($type -ceq 'custom-foundry' -or $type -ceq 'external') {
+                    if ((Get-UmbraConfigBool "$p.create" 'false') -eq 'true') {
+                        Add-ValidationFailure "$p.create" "create: true applies only to foundry / fireworks-foundry / baseten-foundry (type $type is never created)"
+                    }
+                    foreach ($k in @('project_name', 'location', 'model_format', 'model_version', 'sku', 'capacity')) {
+                        if (Test-Present "$p.$k") { Add-ValidationWarning "$p.$k" "ignored for type $type (never created)" }
+                    }
+                }
+                if ((Test-UmbraCandidateEnabled $i) -and (Test-UmbraCandidateProvisioned $i) -and (Get-UmbraCandidateValue $i 'deployment_name')) {
+                    $dkey = "$(Get-UmbraCandidateAccount $i)/$(Get-UmbraCandidateValue $i 'deployment_name')"
+                    if ($deps.ContainsKey($dkey)) { Add-ValidationFailure "$p.deployment_name" "deployment $dkey is already used by $($deps[$dkey])" }
+                    $deps[$dkey] = $id
                 }
                 Test-Placeholder "$p.model"; Test-Placeholder "$p.base_url"; Test-Placeholder "$p.deployment_name"
                 Assert-Pricing $p
@@ -279,10 +308,25 @@ function Invoke-Validation {
     }
 
     if (Test-IsMap 'judge') {
-        Assert-AllowedKey 'judge' @('type', 'foundry_account_name', 'deployment_name', 'model', 'endpoint', 'api_version', 'api_key_env',
-            'embeddings_deployment', 'rubric', 'temperature', 'workers')
+        Assert-AllowedKey 'judge' @('type', 'foundry_account_name', 'foundry_resource_group', 'project_name', 'location', 'create',
+            'deployment_name', 'model_name', 'model_format', 'model_version', 'sku', 'capacity', 'model', 'endpoint', 'api_version',
+            'api_key_env', 'embeddings_deployment', 'rubric', 'temperature', 'workers', 'pricing')
+        if (Test-Present 'judge.pricing') { Assert-Pricing 'judge' }
         Assert-Required @('judge.type')
         Assert-Enum 'judge.type' @('foundry', 'azure', 'openai', 'mock')
+        Assert-Boolean 'judge.create'
+        Assert-Range 'judge.capacity' '1' '-' 'int'
+        Assert-Enum 'judge.sku' @('Standard', 'GlobalStandard', 'DataZoneStandard', 'ProvisionedManaged', 'GlobalProvisionedManaged',
+            'DataZoneProvisionedManaged', 'GlobalBatch')
+        if ((Get-UmbraConfigValue 'judge.type') -ceq 'foundry') {
+            if (-not (Get-UmbraJudgeAccount) -or -not (Get-UmbraJudgeResourceGroup)) {
+                Add-ValidationFailure 'judge.foundry_account_name' 'required (with foundry_resource_group) when production is not type foundry'
+            }
+        } else {
+            foreach ($k in @('foundry_resource_group', 'project_name', 'location', 'create', 'model_name', 'model_format', 'model_version', 'sku', 'capacity')) {
+                if (Test-Present "judge.$k") { Add-ValidationWarning "judge.$k" 'only used with judge.type foundry' }
+            }
+        }
         Assert-Range 'judge.temperature' '0' '2'
         Assert-Range 'judge.workers' '1' '-' 'int'
         switch (Get-UmbraConfigValue 'judge.type') {

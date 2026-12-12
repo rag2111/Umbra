@@ -1,0 +1,28 @@
+
+== Models from fireworks ==
+INFO  provider     api key                        from $FIREWORKS_API_KEY
+INFO  provider     region                         serverless: N/A (not exposed by provider)
+INFO  provider     rate limits / quota            serverless: N/A (not exposed by provider)
+PASS  provider     serverless models              2 model(s) from https://api.fireworks.ai/inference/v1/models
+INFO  provider     account models                 N/A (no Fireworks account id: --account-id, candidates[].account_id or FIREWORKS_ACCOUNT_ID)
+PASS  provider     foundry catalog                2 Fireworks model version(s) in the swedencentral catalog
+INFO  provider     foundry quota                  1 Fireworks quota line(s) in swedencentral
+
+Fireworks serverless models (api.fireworks.ai)
+Model                                              Owner      Context length
+-------------------------------------------------  ---------  --------------
+accounts/fireworks/models/llama-v3p3-70b-instruct  fireworks  131072
+accounts/fireworks/models/deepseek-v3              fireworks  163840
+
+Fireworks models on Foundry in swedencentral
+Model                      Version  Lifecycle  SKU capacity (default/max)                      Retirement
+-------------------------  -------  ---------  ----------------------------------------------  ----------
+FW-DeepSeek-V3             1        Preview    GlobalStandard 10/100                           -
+FW-Llama-3.3-70B-Instruct  1        Preview    GlobalStandard 10/100; DataZoneStandard 10/100  -
+
+Fireworks quota on Foundry in swedencentral
+Usage name                               Used  Limit  Free  Unit
+---------------------------------------  ----  -----  ----  -----
+Fireworks.GlobalStandard.FW-DeepSeek-V3  0     100    100   Count
+
+Summary: 2 PASS, 0 WARN, 0 FAIL, 5 INFO

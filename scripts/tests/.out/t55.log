@@ -1,0 +1,14 @@
+INFO  candidates   list                           7 candidate(s); production: gpt-4o-prod (in 2.50 / out 10.00 USD per 1M)
+
+Candidates (/mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/cand.yaml)
+ID            Type               Model / deployment                                 Enabled  Pricing
+------------  -----------------  -------------------------------------------------  -------  -----------------------------
+foundry-mini  foundry            gpt-4.1-mini                                       true     in 0.40 / out 1.60 USD per 1M
+fw-deepseek   fireworks-foundry  fw-deepseek-v3                                     true     in 0.90 / out 0.90 USD per 1M
+bt-glm        baseten-foundry    bt-glm                                             true     in 0.60 / out 2.20 USD per 1M
+ft-mini       custom-foundry     gpt-4.1-mini-ft-support                            true     in 0.80 / out 3.20 USD per 1M
+fw-llama      external           accounts/fireworks/models/llama-v3p3-70b-instruct  true     in 0.90 / out 0.90 USD per 1M
+bt-qwen       external           <baseten-model-id-or-slug>                         true     in 0.0 / out 0.0 USD per 1M
+vllm-onprem   external           mistral-small                                      true     3.20 USD/hour
+
+Summary: 0 PASS, 0 WARN, 0 FAIL, 1 INFO

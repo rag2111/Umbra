@@ -1,14 +1,15 @@
 # =====================================================================================================================
 #  UMBRA - Shadow-Test Open-Weight Models on Your Real AI Traffic
 #
-#  Client -> APIM "UMBRA API" -> existing production Foundry deployment -> client          (unchanged answer path)
+#  Client -> APIM "UMBRA API" -> production Foundry deployment -> client                   (unchanged answer path)
 #                 |  inbound  : umbra-shadow-capture (sampling, provider-neutral body)
 #                 |  outbound : umbra-capture-log    (log-to-eventhub, non-blocking)
 #                 v
 #            Event Hub "umbra-requests" -> Shadow Dispatcher -> candidates -> results store (Blob / Cosmos / Table)
 #  apim.shadow.mode = apim-fanout: APIM itself sends send-one-way-request copies to the "umbra-candidates" API.
 #
-#  Everything is driven by var.config_path (config/umbra.config.yaml). Existing APIM / Foundry are data sources only.
+#  Everything is driven by var.config_path (config/umbra.config.yaml). Existing APIM / Foundry resources are data
+#  sources; missing Foundry resources of production and candidates are created by foundry.tf (var.foundry_provision).
 # =====================================================================================================================
 
 data "azurerm_client_config" "current" {}
@@ -19,14 +20,6 @@ resource "random_string" "suffix" {
   upper   = false
   numeric = true
   special = false
-}
-
-# Every Foundry / Azure OpenAI account referenced by production, candidates and judge. Looked up, never modified.
-data "azurerm_cognitive_account" "foundry" {
-  for_each = local.foundry_account_refs
-
-  name                = each.key
-  resource_group_name = each.value
 }
 
 # Fail fast with readable errors for configuration mistakes the JSON schema cannot express.
@@ -67,16 +60,47 @@ resource "terraform_data" "config_validation" {
       error_message = "production.type = external requires production.base_url."
     }
     precondition {
-      condition     = alltrue([for c in values(local.candidates) : !c.is_foundry || (c.account_name != null && c.account_rg != null && c.deployment_name != null)])
-      error_message = "Every Foundry candidate (type foundry, or fireworks with hosting foundry) needs deployment_name and a Foundry account (foundry_account_name / foundry_resource_group, defaulting to the production account)."
+      condition     = alltrue([for c in values(local.candidates_in) : contains(local.candidate_types, c.type)])
+      error_message = "candidates[].type must be foundry, fireworks-foundry, baseten-foundry, custom-foundry or external."
     }
     precondition {
-      condition     = alltrue([for c in values(local.candidates) : c.is_foundry || c.base_url != null])
-      error_message = "Every fireworks (hosting direct), baseten and selfhosted candidate needs base_url."
+      condition     = alltrue([for c in values(local.candidates_in) : !c.provisioned || (c.account_name != null && c.account_rg != null && c.deployment_name != null && c.model_name != null)])
+      error_message = "foundry, fireworks-foundry and baseten-foundry candidates need deployment_name, model_name and a Foundry account (foundry_account_name / foundry_resource_group, defaulting to the production account)."
+    }
+    precondition {
+      condition = alltrue([for c in values(local.candidates_in) : c.type != "custom-foundry" || (
+        c.base_url != null ? c.model != null : (c.account_name != null && c.account_rg != null && c.deployment_name != null)
+      )])
+      error_message = "custom-foundry candidates need either base_url + model (managed compute endpoint) or deployment_name on a Foundry account (defaulting to the production account)."
+    }
+    precondition {
+      condition     = alltrue([for c in values(local.candidates_in) : c.type != "external" || (c.base_url != null && c.model != null)])
+      error_message = "external candidates need base_url and model."
+    }
+    precondition {
+      condition     = alltrue([for c in values(local.candidates_in) : c.provisioned || c.create_raw != true])
+      error_message = "create: true applies only to foundry, fireworks-foundry and baseten-foundry candidates (custom-foundry and external are never created)."
     }
     precondition {
       condition     = length(local.candidates_enabled) == length(distinct([for c in local.candidates_enabled : tostring(c.id)]))
       error_message = "Candidate ids must be unique."
+    }
+    precondition {
+      condition     = length(distinct(local.foundry_deployment_ids)) == length(local.foundry_deployment_ids)
+      error_message = "Production and foundry / fireworks-foundry / baseten-foundry candidates must use distinct deployments (account + deployment_name)."
+    }
+    precondition {
+      condition     = alltrue([for name, rgs in local.foundry_account_rgs : length(distinct([for rg in rgs : lower(rg)])) == 1])
+      error_message = "A Foundry account name is referenced with different resource groups (foundry_resource_group)."
+    }
+    precondition {
+      condition = alltrue(concat(
+        [for rg in local.foundry_create.resource_groups : contains(keys(local.foundry_rg_locations), rg) && rg != local.resource_group.name],
+        [for a in local.foundry_create.accounts : contains(keys(local.foundry_account_specs), a)],
+        [for p in local.foundry_create.projects : contains(keys(local.foundry_project_specs), p)],
+        [for d in local.foundry_create.deployments : contains(local.foundry_deployment_ids, d)]
+      ))
+      error_message = "var.foundry_provision lists Foundry resources the configuration does not reference - rerun ./umbra.sh deploy to regenerate it."
     }
     precondition {
       condition     = local.judge_type != "foundry" || local.judge_account_name != null
@@ -156,19 +180,20 @@ module "apim" {
   eventhub_namespace_name    = module.capture.namespace_name
   eventhub_namespace_id      = module.capture.namespace_id
   log_analytics_workspace_id = module.core.log_analytics_workspace_id
-  dependency_ids             = concat(module.production_backend.created_ids, module.candidates.created_ids)
+  dependency_ids             = concat(module.production_backend.created_ids, module.candidates.created_ids, azurerm_cognitive_deployment.production[*].id)
   rbac_ready                 = module.rbac.ready
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Production backend "umbra-production" (existing Foundry account looked up, or external OpenAI-compatible URL)
+# Production backend "umbra-production" (Foundry account - existing or created by foundry.tf -, or external URL)
 # ---------------------------------------------------------------------------------------------------------------------
 module "production_backend" {
   source = "./modules/production_backend"
 
   type                               = local.production.type
   account_name                       = local.production.account_name
-  account_resource_group             = local.production.account_rg
+  account_id                         = local.production.type == "foundry" ? local.foundry_accounts[local.production.account_name].id : null
+  account_endpoint                   = local.production.type == "foundry" ? local.foundry_accounts[local.production.account_name].endpoint : null
   base_url                           = local.production.base_url
   api_key_secret_id                  = local.production.api_key_secret == null ? null : lookup(module.candidates.secret_versionless_ids, local.production.api_key_secret, null)
   api_management_name                = module.apim.api_management_name
@@ -190,6 +215,7 @@ module "candidates" {
   api_management_resource_group_name = module.apim.resource_group_name
   create_apim_named_values           = local.apim.shadow_mode == "apim-fanout"
   rbac_ready                         = module.rbac.ready
+  foundry_projects_ready             = [for p in azurerm_cognitive_account_project.foundry : p.id]
   tags                               = local.tags
 }
 
@@ -258,7 +284,7 @@ module "rbac" {
   # Production account (managed identity auth) + every Foundry candidate account.
   apim_cognitive_account_ids = {
     for k, a in local.foundry_accounts : k => a.id
-    if (local.production.type == "foundry" && k == local.production.account_name) || contains(local.candidate_foundry_account_names, k)
+    if(local.production.type == "foundry" && k == local.production.account_name) || contains(local.candidate_foundry_account_names, k)
   }
   dispatcher_principal_id = module.dispatcher.principal_id
   # Foundry candidates + judge account.

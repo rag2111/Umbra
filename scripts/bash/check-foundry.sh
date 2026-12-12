@@ -10,9 +10,13 @@ Usage: ./umbra.sh check foundry [--name <account>] [--rg <resource-group>] [--co
 Checks a Foundry (AIServices) / Azure OpenAI account (default: production.foundry_account_name /
 production.foundry_resource_group): exists, region, kind, endpoint, local auth disabled, public network access,
 and every deployment (model name / version / format, SKU type, capacity in TPM x1000 or PTU, RAI policy).
-Verifies that the production deployment, the foundry candidates (and Fireworks-on-Foundry candidates) and the
-judge configured on this account exist; candidates with create: true are checked against the region's model
-catalog instead (format, version, SKU, retirement, capacity <= max, EU Data Boundary, DataZone).
+Verifies the production deployment, the foundry / fireworks-foundry / baseten-foundry / custom-foundry candidates,
+the judge and their projects on this account. With create: true (default) a missing account, project or deployment
+of production, of a foundry / fireworks-foundry / baseten-foundry candidate or of the judge is reported as INFO
+(./umbra.sh deploy creates it); missing deployments are checked against the region's model catalog (format,
+version, SKU, retirement, capacity <= max, EU Data Boundary, DataZone) and, for Fireworks / Baseten models, the
+subscription feature Fireworks.EnableDeploy / Baseten.EnableDeploy must be Registered. custom-foundry deployments,
+the judge embeddings deployment and everything with create: false must exist.
 
 Flags
   --name, -n <account>              Foundry / Azure OpenAI account name
@@ -56,17 +60,40 @@ main() {
   section "Foundry account $name ($rg)"
   require_az
 
-  if ! az_run cognitiveservices account show -n "$name" -g "$rg" --query "[location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName]" -o tsv; then
-    if az_not_found; then
-      fail foundry "exists" "$name not found in $rg - UMBRA never creates Foundry accounts (check production.foundry_* / foundry_account_name)"
-    else
+  # Foundry targets on this account (production + foundry / fireworks-foundry / baseten-foundry candidates)
+  foundry_targets_load
+  local -a tk=()
+  local k
+  for ((k = 0; k < ${#T_ROLE[@]}; k++)); do
+    [[ "$(lower "${T_ACCT[k]}")" == "${name,,}" && "$(lower "${T_RG[k]}")" == "${rg,,}" ]] && tk+=("$k")
+  done
+
+  if ! az_run cognitiveservices account show -n "$name" -g "$rg" --query "[location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)]" -o tsv; then
+    if ! az_not_found; then
       fail foundry "exists" "could not read $name in $rg: $(az_err_summary)"
+      umbra_finish
     fi
+    local creatable=0 feat
+    for k in "${tk[@]}"; do [[ "${T_CREATE[k]}" == true ]] && creatable=1; done
+    if (( ! creatable )); then
+      fail foundry "exists" "$name not found in $rg - create it, fix foundry_account_name / foundry_resource_group, or set create: true"
+      umbra_finish
+    fi
+    info foundry "exists" "$name not found in $rg - ./umbra.sh deploy will create it (${T_LOC[${tk[0]}]}, kind AIServices) with its projects and deployments"
+    for k in "${tk[@]}"; do
+      if [[ "${T_CREATE[k]}" == true ]]; then
+        feat=$(format_feature "${T_FMT[k]}")
+        [[ -n "$feat" ]] && foundry_feature_check foundry "$feat" "${T_ROLE[k]} (${T_DEP[k]})"
+        catalog_check foundry "${T_DEP[k]}" "${T_LOC[${tk[0]}]}" "${T_MODEL[k]}" "${T_FMT[k]}" "${T_VER[k]}" "${T_SKU[k]}" "${T_CAP[k]}"
+      else
+        fail foundry "deployment ${T_DEP[k]}" "${T_ROLE[k]}: create: false, but the account it needs does not exist"
+      fi
+    done
     umbra_finish
   fi
   az_lines
   local loc=${AZ_LINES[0]:-} kind=${AZ_LINES[1]:-} endpoint=${AZ_LINES[2]:-} dla=${AZ_LINES[3]:-} pna=${AZ_LINES[4]:-}
-  local state=${AZ_LINES[5]:-} asku=${AZ_LINES[6]:-} sub=${AZ_LINES[7]:-}
+  local state=${AZ_LINES[5]:-} asku=${AZ_LINES[6]:-} sub=${AZ_LINES[7]:-} apm=$(lower "${AZ_LINES[8]:-}")
   pass foundry "exists" "$name in $rg ($loc), sku ${asku:-n/a}, provisioning state ${state:-unknown}"
   case "$kind" in
     AIServices|OpenAI) pass foundry "kind" "$kind" ;;
@@ -104,25 +131,41 @@ main() {
     umbra_finish
   fi
 
+  # projects ---------------------------------------------------------------------------------------------------
+  local -a seen_proj=()
+  local proj
+  for k in "${tk[@]}"; do
+    proj=${T_PROJ[k]}
+    [[ -z "$proj" ]] && continue
+    in_list "$proj" "${seen_proj[@]}" && continue
+    seen_proj+=("$proj")
+    if az_run resource show -g "$rg" --namespace Microsoft.CognitiveServices --parent "accounts/$name" --resource-type projects -n "$proj" --query id -o tsv; then
+      pass foundry "project $proj" "exists on $name"
+    elif ! az_not_found; then
+      fail foundry "project $proj" "could not read: $(az_err_summary)"
+    elif ! _fp_create_allowed T_PROJ "$proj" "${T_ACCT[k]}"; then
+      fail foundry "project $proj" "not found on $name and create: false - create it or remove project_name"
+    elif [[ "$apm" != "true" ]]; then
+      fail foundry "project $proj" "missing and $name does not allow projects (allowProjectManagement false) - enable it or remove project_name"
+    else
+      info foundry "project $proj" "not found on $name - ./umbra.sh deploy will create it"
+    fi
+  done
+
   # expected deployments ---------------------------------------------------------------------------------------
   local -a e_role=() e_dep=() e_model=() e_create=() e_fmt=() e_ver=() e_sku=() e_cap=()
   _expect() { e_role+=("$1"); e_dep+=("$2"); e_model+=("$3"); e_create+=("$4"); e_fmt+=("$5"); e_ver+=("$6"); e_sku+=("$7"); e_cap+=("$8"); }
-  if [[ "$(cfg_get production.type foundry)" == "foundry" && "$(lower "$(cfg_get production.foundry_account_name)")" == "${name,,}" ]]; then
-    _expect production "$(cfg_get production.deployment_name)" "$(cfg_get production.model_name)" false "" "" "" ""
-  fi
+  for k in "${tk[@]}"; do
+    _expect "${T_ROLE[k]}" "${T_DEP[k]}" "${T_MODEL[k]}" "${T_CREATE[k]}" "${T_FMT[k]}" "${T_VER[k]}" "${T_SKU[k]}" "${T_CAP[k]}"
+  done
   local i n
   n=$(cand_count)
   for ((i = 0; i < n; i++)); do
-    cand_is_foundry "$i" || continue
+    [[ "$(cand_get "$i" type)" == "custom-foundry" ]] && cand_is_foundry "$i" || continue
     [[ "$(lower "$(cand_account "$i")")" == "${name,,}" ]] || continue
-    local fmt
-    fmt=$(cand_get "$i" model_format)
-    [[ -z "$fmt" && "$(cand_get "$i" type)" == "fireworks" ]] && fmt=Fireworks
-    _expect "candidate $(cand_get "$i" id)" "$(cand_get "$i" deployment_name)" "$(cand_get "$i" model_name "$(cand_get "$i" model)")" \
-      "$(cfg_bool "candidates.$i.create" false)" "$fmt" "$(cand_get "$i" model_version)" "$(cand_get "$i" sku)" "$(cand_get "$i" capacity)"
+    _expect "candidate $(cand_get "$i" id) (custom-foundry)" "$(cand_get "$i" deployment_name)" "$(cand_get "$i" model_name)" false "" "" "" ""
   done
-  if [[ "$(cfg_get judge.type)" == "foundry" && "$(lower "$(cfg_get judge.foundry_account_name "$(cfg_get production.foundry_account_name)")")" == "${name,,}" ]]; then
-    [[ -n "$(cfg_get judge.deployment_name)" ]] && _expect judge "$(cfg_get judge.deployment_name)" "" false "" "" "" ""
+  if [[ "$(cfg_get judge.type)" == "foundry" && "$(lower "$(judge_account)")" == "${name,,}" ]]; then
     [[ -n "$(cfg_get judge.embeddings_deployment)" ]] && _expect "judge embeddings" "$(cfg_get judge.embeddings_deployment)" "" false "" "" "" ""
   fi
 
@@ -142,12 +185,15 @@ main() {
         pass foundry "deployment $dep" "$detail"
       fi
     elif [[ "${e_create[k]}" == "true" ]]; then
-      info foundry "deployment $dep" "$role: not deployed yet - Terraform will create it (create: true)"
+      info foundry "deployment $dep" "$role: not deployed yet - ./umbra.sh deploy will create it (create: true)"
+      local feat
+      feat=$(format_feature "${e_fmt[k]}")
+      [[ -n "$feat" ]] && foundry_feature_check foundry "$feat" "$role ($dep)"
       catalog_check foundry "$dep" "$loc" "${e_model[k]}" "${e_fmt[k]}" "${e_ver[k]}" "${e_sku[k]}" "${e_cap[k]}"
-    elif [[ "$role" == "production" ]]; then
-      fail foundry "deployment $dep" "production deployment not found on $name - UMBRA never creates or changes the production deployment"
+    elif [[ "$role" == *custom-foundry* || "$role" == judge* ]]; then
+      fail foundry "deployment $dep" "$role: deployment not found on $name - UMBRA never creates it; deploy it first"
     else
-      fail foundry "deployment $dep" "$role: deployment not found on $name - create it or set create: true (with model_name, sku, capacity)"
+      fail foundry "deployment $dep" "$role: deployment not found on $name and create: false - create it or set create: true"
     fi
   done
   umbra_finish

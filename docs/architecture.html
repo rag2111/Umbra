@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="UMBRA">
   <meta property="og:title" content="Architecture · UMBRA">
   <meta property="og:description" content="How UMBRA mirrors production LLM traffic in Azure API Management to candidate models: an animated flow diagram, the eventhub and apim-fanout shadow modes, headers, data flow and record schemas.">
-  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta property="og:image" content="assets/umbra-og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/umbra-mark.png">
@@ -59,46 +59,34 @@
         <p class="lede">Production traffic keeps its exact path. UMBRA branches an asynchronous shadow copy to every candidate model, stores the answers and judges them offline. Press play, step through, or select any component.</p>
       </div>
     </div>
+    <div class="container arch-full">
+      <section aria-labelledby="diagram">
+        <h2 id="diagram">Animated flow</h2>
+        <div class="arch-stage" id="arch-stage">
+          <noscript><p style="padding:1rem">The interactive diagram needs JavaScript. The same flow is described step by step in <a href="#walkthrough">the walkthrough below</a>.</p></noscript>
+          <div class="arch-controls" role="group" aria-label="Animation controls">
+            <button class="btn btn-primary btn-small" id="arch-play" type="button" aria-pressed="false" aria-label="Play animation">▶ Play</button>
+            <button class="btn btn-ghost btn-small" id="arch-prev" type="button" aria-label="Previous step">← Prev</button>
+            <button class="btn btn-ghost btn-small" id="arch-next" type="button" aria-label="Next step">Next →</button>
+            <button class="btn btn-ghost btn-small" id="arch-reset" type="button">↺ Reset</button>
+            <span class="spacer"></span>
+            <label for="arch-speed">Speed</label>
+            <select id="arch-speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+          <div class="arch-caption" id="arch-caption" aria-live="polite"></div>
+          <div class="arch-progress" id="arch-progress" aria-hidden="true"></div>
+        </div>
+        <p class="arch-hint"><small><strong>Hover, click or tab</strong> to any component for a details card (<kbd>Enter</kbd> or click pins it, <kbd>Esc</kbd> closes it). <strong>Solid violet</strong>: production request / response (synchronous) · <strong>dashed cyan</strong>: shadow copies (asynchronous) · <strong>dotted</strong>: offline evaluation. Candidates on <strong>Microsoft Foundry</strong> — <code>foundry</code>, <code>fireworks-foundry</code>, <code>baseten-foundry</code>, <code>custom-foundry</code> — are called keyless through the Foundry account; <code>external</code> candidates through their own endpoint and key.</small></p>
+        <p class="muted" id="arch-motion-note" hidden><small>Your system asks for reduced motion, so packets don't move and autoplay is off. Use <strong>Prev</strong> / <strong>Next</strong> to step through the highlighted flow.</small></p>
+      </section>
+    </div>
     <div class="container doc-layout">
       <article class="doc-content">
-<section aria-labelledby="diagram">
-          <h2 id="diagram" data-toc="Animated flow">Animated flow</h2>
-          <div class="arch-wrap">
-            <div>
-              <div class="arch-stage" id="arch-stage">
-                <noscript><p style="padding:1rem">The interactive diagram needs JavaScript. The same flow is described step by step in <a href="#walkthrough">the walkthrough below</a>.</p></noscript>
-                <div class="arch-controls" role="group" aria-label="Animation controls">
-                  <button class="btn btn-primary btn-small" id="arch-play" type="button" aria-pressed="false" aria-label="Play animation">▶ Play</button>
-                  <button class="btn btn-ghost btn-small" id="arch-prev" type="button" aria-label="Previous step">← Prev</button>
-                  <button class="btn btn-ghost btn-small" id="arch-next" type="button" aria-label="Next step">Next →</button>
-                  <button class="btn btn-ghost btn-small" id="arch-reset" type="button">↺ Reset</button>
-                  <span class="spacer"></span>
-                  <label for="arch-speed">Speed</label>
-                  <select id="arch-speed">
-                    <option value="0.5">0.5×</option>
-                    <option value="1" selected>1×</option>
-                    <option value="1.5">1.5×</option>
-                    <option value="2">2×</option>
-                  </select>
-                </div>
-                <div class="arch-caption" id="arch-caption" aria-live="polite"></div>
-                <div class="arch-progress" id="arch-progress" aria-hidden="true"></div>
-              </div>
-              <p class="muted" id="arch-motion-note" hidden><small>Your system asks for reduced motion, so packets don't move and autoplay is off. Use <strong>Prev</strong> / <strong>Next</strong> to step through the highlighted flow.</small></p>
-            </div>
-            <aside class="arch-panel" id="arch-panel" aria-live="polite" aria-label="Component details">
-              <span class="kind">Component details</span>
-              <h3>Select a component</h3>
-              <p>Hover, click or tab to any box in the diagram to see what it does, which config keys drive it and which Terraform module creates it.</p>
-              <ul>
-                <li><strong>Solid violet</strong> — the production request / response (synchronous)</li>
-                <li><strong>Dashed cyan</strong> — shadow copies (asynchronous)</li>
-                <li><strong>Dotted</strong> — offline evaluation</li>
-              </ul>
-            </aside>
-          </div>
-        </section>
-
         <section aria-labelledby="walkthrough">
           <h2 id="walkthrough">Step-by-step walkthrough</h2>
           <ol class="steps">
@@ -122,7 +110,7 @@
               <h3><code>eventhub</code> <span class="badge badge-pass">default</span></h3>
               <p>APIM logs the production pair to Event Hubs; the Shadow Dispatcher fans out.</p>
               <ul>
-                <li>Works with <strong>every</strong> provider: Foundry, Fireworks direct, Baseten, self-hosted, external.</li>
+                <li>Works with <strong>every</strong> candidate type: <code>foundry</code>, <code>fireworks-foundry</code>, <code>baseten-foundry</code>, <code>custom-foundry</code> and <code>external</code> (Fireworks / Baseten APIs, self-hosted).</li>
                 <li>Per-provider retries, back-off, timeouts and <code>max_concurrency</code> — protects you from 429 storms.</li>
                 <li>Optional streaming to measure TTFT.</li>
                 <li>Replayable: requests stay in the hub for <code>retention_days</code>, so you can re-run candidates later.</li>
@@ -199,7 +187,7 @@ Dispatcher ──► results store: 1 production + N candidate umbra-capture/v1 
   <span class="tok-k">"timestamp"</span>: <span class="tok-s">"2026-12-11T18:30:02.118Z"</span>,
   <span class="tok-k">"model_id"</span>: <span class="tok-s">"fw-llama"</span>,              <span class="tok-c">// "production" or a candidate id</span>
   <span class="tok-k">"model"</span>: <span class="tok-s">"accounts/fireworks/models/llama-v3p3-70b-instruct"</span>,
-  <span class="tok-k">"provider_type"</span>: <span class="tok-s">"fireworks"</span>,        <span class="tok-c">// foundry | fireworks | baseten | selfhosted | external | mock</span>
+  <span class="tok-k">"provider_type"</span>: <span class="tok-s">"external"</span>,         <span class="tok-c">// foundry | fireworks-foundry | baseten-foundry | custom-foundry | external | mock</span>
   <span class="tok-k">"status"</span>: <span class="tok-n">200</span>,                     <span class="tok-c">// 0 = timeout / transport error</span>
   <span class="tok-k">"stream"</span>: <span class="tok-n">false</span>,
   <span class="tok-k">"latency"</span>: { <span class="tok-k">"total_ms"</span>: <span class="tok-n">431.6</span>, <span class="tok-k">"ttft_ms"</span>: <span class="tok-n">null</span>, <span class="tok-k">"gateway_ms"</span>: <span class="tok-n">null</span> },
@@ -221,8 +209,8 @@ Dispatcher ──► results store: 1 production + N candidate umbra-capture/v1 
               <tbody>
                 <tr><td><code>core</code></td><td>Resource group (when <code>umbra.resource_group.create</code>), naming, tags, Key Vault (secret placeholders only), user-assigned identities.</td></tr>
                 <tr><td><code>apim</code></td><td><code>new</code>: an API Management instance. <code>existing</code>: lookup only, then <strong>only</strong> UMBRA objects — UMBRA API, policy fragments, logger, named values, backends.</td></tr>
-                <tr><td><code>production_backend</code></td><td>Looks up the production Foundry account / deployment (never recreated) and registers it as an APIM backend.</td></tr>
-                <tr><td><code>candidates</code></td><td>Foundry deployments with <code>create: true</code>, APIM backends and the <code>umbra-candidates</code> API (apim-fanout), Key Vault-backed named values.</td></tr>
+                <tr><td><code>production_backend</code></td><td>Registers the production Foundry account (existing, or created by <code>foundry.tf</code> together with its resource group, project and deployment when missing — <code>foundry.tf</code> does the same for the judge) as an APIM backend.</td></tr>
+                <tr><td><code>candidates</code></td><td>Missing deployments of <code>foundry</code> / <code>fireworks-foundry</code> / <code>baseten-foundry</code> candidates (<code>create: true</code>), APIM backends and the <code>umbra-candidates</code> API (apim-fanout), Key Vault-backed named values.</td></tr>
                 <tr><td><code>capture</code></td><td>Event Hubs namespace + <code>umbra-requests</code> hub, APIM logger, results store (Blob / Cosmos / Table) with retention.</td></tr>
                 <tr><td><code>dispatcher</code></td><td>Function App (Flex Consumption) or Container Apps Job with Event Hub trigger, app settings, managed identity.</td></tr>
                 <tr><td><code>scoreboard_hosting</code></td><td>Storage account with static website for published scoreboards.</td></tr>

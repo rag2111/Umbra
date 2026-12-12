@@ -5,3 +5,4 @@ OpenAI	gpt-4.1-nano	2025-04-14	GenerallyAvailable	true	null	GlobalStandard,DataZ
 OpenAI	gpt-35-turbo	0125	Deprecated	true	2025-03-31T00:00:00Z	Standard	10	300	2025-03-31T00:00:00Z	OpenAI.Standard.gpt-35-turbo
 Fireworks	FW-DeepSeek-V3	1	Preview	true	null	GlobalStandard	10	100	null	Fireworks.GlobalStandard.FW-DeepSeek-V3
 Fireworks	FW-Llama-3.3-70B-Instruct	1	Preview	true	null	GlobalStandard,DataZoneStandard	10,10	100,100	null,null	null,null
+Baseten	B10-GLM-5.3	1	Preview	true	null	GlobalStandard	10	100	null	Baseten.GlobalStandard.B10-GLM-5.3

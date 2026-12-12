@@ -9,13 +9,13 @@ output "backend_url" {
 }
 
 output "account_id" {
-  description = "Existing production account id (null for external)."
-  value       = one(data.azurerm_cognitive_account.production[*].id)
+  description = "Production account id (null for external)."
+  value       = var.account_id
 }
 
 output "account_endpoint" {
-  description = "Existing production account endpoint (null for external)."
-  value       = one(data.azurerm_cognitive_account.production[*].endpoint)
+  description = "Production account endpoint (null for external)."
+  value       = var.account_endpoint
 }
 
 output "created_ids" {

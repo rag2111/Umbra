@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# umbra destroy - terraform destroy with the same configuration. Only UMBRA-created resources are destroyed:
-# the existing APIM, Foundry accounts and production deployment are Terraform data sources and are never touched.
+# umbra destroy - terraform destroy with the same configuration. Only UMBRA-created resources are destroyed (including
+# Foundry resources deploy created); pre-existing APIM / Foundry resources are Terraform data sources, never touched.
 set -o pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 
@@ -11,11 +11,12 @@ Usage: ./umbra.sh destroy [--yes] [--purge] [--config <file>] [--output table|js
   1. Lists the resources in the Terraform state (terraform state list, data sources excluded) = what will be destroyed
   2. Asks for confirmation (type the environment name) unless --yes
   3. terraform -chdir=infra/terraform destroy -input=false -auto-approve -var config_path=<absolute config path>
-     -var subscription_id=<active az subscription>
+     -var subscription_id=<active az subscription> [-var-file=.umbra/foundry-provision.tfvars.json]
   4. --purge: purges the soft-deleted UMBRA Key Vault (az keyvault purge) and, with apim.mode new, the soft-deleted
      APIM (az apim deletedservice purge) so the names can be reused immediately
-  5. Removes .umbra/outputs.json, .umbra/env and .umbra/env.ps1 (stale)
-Existing resources referenced with apim.mode existing / production Foundry are never destroyed.
+  5. Removes .umbra/outputs.json, .umbra/env, .umbra/env.ps1 and .umbra/foundry-provision.tfvars.json (stale)
+Foundry resource groups / accounts (purged, so the name can be reused) / projects / deployments created by deploy
+are destroyed. Pre-existing resources (apim.mode existing, Foundry resources that already existed) never are.
 
 Flags
   --yes              Do not ask for confirmation (required when not running in a terminal)
@@ -61,7 +62,7 @@ main() {
     info destroy "state" "the Terraform state holds no UMBRA resource - nothing to destroy"
     umbra_finish
   fi
-  info destroy "scope" "${#res[@]} UMBRA resource(s); existing APIM / Foundry accounts / production deployment are data sources and stay untouched"
+  info destroy "scope" "${#res[@]} UMBRA resource(s), including Foundry resource groups / accounts / projects / deployments deploy created; pre-existing APIM and Foundry resources are data sources and stay untouched"
 
   local kv
   kv=$(terraform -chdir="$TF_DIR" output -raw key_vault_name 2>/dev/null || tf_output key_vault_name keyvault_name || true)
@@ -81,7 +82,9 @@ main() {
       umbra_finish
     fi
   fi
-  if ! run_cmd terraform -chdir="$TF_DIR" destroy -input=false -auto-approve -var "config_path=$UMBRA_CONFIG_PATH" -var "subscription_id=$AZ_SUB_ID"; then
+  local -a tfvars=(-var "config_path=$UMBRA_CONFIG_PATH" -var "subscription_id=$AZ_SUB_ID")
+  [[ -f "$UMBRA_STATE_DIR/foundry-provision.tfvars.json" ]] && tfvars+=("-var-file=$UMBRA_STATE_DIR/foundry-provision.tfvars.json")
+  if ! run_cmd terraform -chdir="$TF_DIR" destroy -input=false -auto-approve "${tfvars[@]}"; then
     fail destroy "terraform destroy" "failed - rerun ./umbra.sh destroy (idempotent)"
     umbra_finish
   fi
@@ -101,8 +104,8 @@ main() {
       else warn destroy "purge apim" "$apim: $(az_err_summary)"; fi
     fi
   fi
-  rm -f "$UMBRA_STATE_DIR/outputs.json" "$UMBRA_STATE_DIR/env" "$UMBRA_STATE_DIR/env.ps1"
-  info destroy "local files" "removed .umbra/outputs.json, .umbra/env, .umbra/env.ps1"
+  rm -f "$UMBRA_STATE_DIR/outputs.json" "$UMBRA_STATE_DIR/env" "$UMBRA_STATE_DIR/env.ps1" "$UMBRA_STATE_DIR/foundry-provision.tfvars.json"
+  info destroy "local files" "removed .umbra/outputs.json, .umbra/env, .umbra/env.ps1, .umbra/foundry-provision.tfvars.json"
   umbra_finish
 }
 

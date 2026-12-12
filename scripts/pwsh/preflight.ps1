@@ -30,8 +30,12 @@ Runs, in order:
   2. check permissions
   3. check apim
   4. check foundry for the production account, every Foundry candidate account and the judge account
-  5. check quota -Brief for umbra.location and the region of every Foundry account
-  6. check provider for every non-Foundry provider type in the configuration (fireworks, baseten, selfhosted)
+     (accounts deploy will create - create: true - are reported as INFO with a catalog check of their deployments)
+  5. check quota -Brief for umbra.location and the region of every Foundry account (existing or to create): free
+     quota for the production, candidate and judge deployments deploy would create
+  6. check provider for every provider family in the configuration (fireworks / baseten: *-foundry candidates,
+     production / judge with model_format Fireworks / Baseten, and external endpoints on their APIs - this checks the
+     subscription feature Fireworks.EnableDeploy / Baseten.EnableDeploy; external: other external candidates)
 then prints a per-area summary and the verdict READY (no FAIL) or NOT READY, and writes
 reports/preflight-<yyyy-MM-dd-HHmmss>.json: { timestamp, config, subscription, verdict, checks: [{status, area,
 check, detail}], tables: [{title, header, rows}] }.
@@ -158,7 +162,7 @@ for ($i = 0; $i -lt $n; $i++) {
     if (Test-UmbraCandidateFoundry $i) { & $addAcct (Get-UmbraCandidateAccount $i) (Get-UmbraCandidateResourceGroup $i) }
 }
 if ((Get-UmbraConfigValue 'judge.type') -eq 'foundry') {
-    & $addAcct (Get-UmbraConfigValue 'judge.foundry_account_name' (Get-UmbraConfigValue 'production.foundry_account_name')) (Get-UmbraConfigValue 'production.foundry_resource_group')
+    & $addAcct (Get-UmbraJudgeAccount) (Get-UmbraJudgeResourceGroup)
 }
 foreach ($a in $accts) {
     $parts = $a.Split('|')
@@ -169,9 +173,14 @@ foreach ($a in $accts) {
 $regions = [System.Collections.Generic.List[string]]::new()
 $loc = Get-UmbraConfigValue 'umbra.location'
 if ($loc) { $regions.Add($loc.ToLowerInvariant()) }
+$targets = Get-UmbraFoundryTarget
 foreach ($a in $accts) {
     $parts = $a.Split('|')
     $l = Get-UmbraAccountLocation -Name $parts[0] -ResourceGroup $parts[1]
+    if (-not $l) {
+        # not created yet: the region deploy will create it in
+        foreach ($t in $targets) { if ("$($t.Account)|$($t.ResourceGroup)" -ceq $a) { $l = $t.Location; break } }
+    }
     if ($l -and -not $regions.Contains($l.ToLowerInvariant())) { $regions.Add($l.ToLowerInvariant()) }
 }
 foreach ($r in $regions) { Invoke-Child "Quota $r" 'check-quota.ps1' @('-Region', $r, '-Brief') }
@@ -179,9 +188,14 @@ foreach ($r in $regions) { Invoke-Child "Quota $r" 'check-quota.ps1' @('-Region'
 # Providers -----------------------------------------------------------------------------------------------------------
 $provs = [System.Collections.Generic.List[string]]::new()
 for ($i = 0; $i -lt $n; $i++) {
-    $t = Get-UmbraCandidateValue $i 'type'
+    $t = Get-UmbraCandidateProvider $i
     if ($t -eq 'foundry') { continue }
     if (-not $provs.Contains($t)) { $provs.Add($t) }
+}
+foreach ($tg in $targets) {
+    # production / judge deployed from Fireworks or Baseten models
+    $f = $tg.Format.ToLowerInvariant()
+    if ($f -in @('fireworks', 'baseten') -and -not $provs.Contains($f)) { $provs.Add($f) }
 }
 foreach ($t in $provs) {
     $childArgs = [System.Collections.Generic.List[string]]::new([string[]]@('-Provider', $t))

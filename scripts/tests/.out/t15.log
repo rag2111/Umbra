@@ -1,0 +1,21 @@
+Usage: ./umbra.sh destroy [--yes] [--purge] [--config <file>] [--output table|json]
+
+  1. Lists the resources in the Terraform state (terraform state list, data sources excluded) = what will be destroyed
+  2. Asks for confirmation (type the environment name) unless --yes
+  3. terraform -chdir=infra/terraform destroy -input=false -auto-approve -var config_path=<absolute config path>
+     -var subscription_id=<active az subscription> [-var-file=.umbra/foundry-provision.tfvars.json]
+  4. --purge: purges the soft-deleted UMBRA Key Vault (az keyvault purge) and, with apim.mode new, the soft-deleted
+     APIM (az apim deletedservice purge) so the names can be reused immediately
+  5. Removes .umbra/outputs.json, .umbra/env, .umbra/env.ps1 and .umbra/foundry-provision.tfvars.json (stale)
+Foundry resource groups / accounts (purged, so the name can be reused) / projects / deployments created by deploy
+are destroyed. Pre-existing resources (apim.mode existing, Foundry resources that already existed) never are.
+
+Flags
+  --yes              Do not ask for confirmation (required when not running in a terminal)
+  --purge            Purge soft-deleted Key Vault / APIM after destroy
+  --config <file>    Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>     table | json
+  --no-color         Disable colours
+  --help             This help
+
+Exit codes: 0 destroyed (or nothing to destroy), 1 failed / not confirmed, 2 prerequisites missing

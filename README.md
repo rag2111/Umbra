@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/assets/umbra-logo-small.png" alt="UMBRA" width="420">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/umbra-logo-small-light.png">
+    <img src="docs/assets/umbra-logo-small.png" alt="UMBRA" width="420">
+  </picture>
 </p>
 
 <h3 align="center">Shadow-Test Open-Weight Models on Your Real AI Traffic</h3>
@@ -32,18 +35,53 @@ cost per 1k requests, projected monthly cost, savings and a clear recommendation
 # 0. No Azure? See the whole pipeline in 1 minute (emulator -> evaluator -> scoreboard, all mocked)
 ./umbra.sh demo --dry-run
 
-# 1. Check permissions, APIM, Foundry, quota and providers
+# 1. Official Azure prices of the Foundry models into the config, then check permissions, APIM, Foundry,
+#    quota and providers
+./umbra.sh pricing update
 ./umbra.sh preflight
 
-# 2. Deploy (existing or new APIM; existing APIM/Foundry are never modified beyond UMBRA objects)
+# 2. Deploy (existing or new APIM; existing APIM/Foundry are never modified beyond UMBRA objects;
+#    missing Foundry resource groups / accounts / projects / deployments are created as configured)
 ./umbra.sh deploy
 
-# 3. Send traffic (or point your app at the UMBRA API) and build the scoreboard
+# 3. Publish the Shadow Dispatcher code (deploy only creates the empty Function App; see below)
+source .umbra/env
+(cd dispatcher/python && func azure functionapp publish "$UMBRA_DISPATCHER_NAME" --python)
+
+# 4. Send traffic (or point your app at the UMBRA API) and build the scoreboard
 ./umbra.sh smoke
 ./umbra.sh evaluate --lang python      # or --lang dotnet
 ```
 
 PowerShell has the same commands and flags: `./umbra.ps1 preflight`, `./umbra.ps1 check foundry -Name my-foundry -ResourceGroup rg-ai-prod`.
+
+### Publishing the Shadow Dispatcher
+
+With `dispatcher.hosting: function` (default), `./umbra.sh deploy` creates the Flex Consumption Function App but
+does **not** upload its code unless you pass `--dispatcher-package <zip>`. Without the code nothing reads the Event
+Hub, so `./umbra.sh evaluate` fails with `no capture found`. Publish it after the first deploy and every time
+`dispatcher/python` changes (`.umbra/env` is written by `deploy`):
+
+```bash
+source .umbra/env    # UMBRA_DISPATCHER_NAME, UMBRA_RESOURCE_GROUP
+
+# Option A - Azure Functions Core Tools
+cd dispatcher/python && func azure functionapp publish "$UMBRA_DISPATCHER_NAME" --python
+
+# Option B - Azure CLI only (zip deploy with remote build)
+cd dispatcher/python
+zip -r ../dispatcher.zip . -x 'tests/*' '*__pycache__/*' '.pytest_cache/*' 'Dockerfile' '.dockerignore' \
+  'job_main.py' 'local.settings.json*' 'pyproject.toml' '.funcignore'
+az functionapp deployment source config-zip -g "$UMBRA_RESOURCE_GROUP" -n "$UMBRA_DISPATCHER_NAME" \
+  --src ../dispatcher.zip --build-remote true
+```
+
+Check that the trigger is registered: `az functionapp function list -g "$UMBRA_RESOURCE_GROUP" -n
+"$UMBRA_DISPATCHER_NAME" -o table` must list `umbra_shadow_dispatcher` (`eventHubTrigger`). Option B may print
+`Failed to fetch host key` at the end; that is expected with identity-only storage. Events sent before the code was
+published are not replayed, so run `./umbra.sh smoke` again afterwards. With `dispatcher.hosting:
+containerapp_job` there is no publish step: build and push the image from `dispatcher/python/Dockerfile` (see
+[`dispatcher/README.md`](dispatcher/README.md)).
 
 ## How it works
 

@@ -1,0 +1,223 @@
+# =====================================================================================================
+#  UMBRA — Shadow-Test Open-Weight Models on Your Real AI Traffic
+#  Fully commented example configuration. Copy to config/umbra.config.yaml and edit.
+#
+#  This ONE file drives everything:
+#    * Terraform (infra/terraform reads it with yamldecode)
+#    * Bash / PowerShell scripts (./umbra.sh, ./umbra.ps1)
+#    * the Shadow Dispatcher, both evaluators (Python / .NET) and both emulators
+#  Validate it with:  ./umbra.sh config validate      (JSON schema: config/umbra.schema.json)
+#
+#  YAML subset note: the Bash / PowerShell scripts parse YAML natively (no Python, no yq). Keep to
+#  block mappings, block lists ("- id: x"), flow maps "{ a: 1, b: 2 }" and flow lists "[a, b]".
+#  Anchors, aliases and multi-line scalars are not supported by the scripts.
+# =====================================================================================================
+
+umbra:
+  environment: dev                    # free text, used in resource names and tags (dev | test | prod ...)
+  location: swedencentral             # Azure region for every resource UMBRA creates
+  resource_group:
+    create: true                      # true = Terraform creates the RG; false = it must already exist
+    name: rg-umbra-dev
+  name_prefix: umbra                  # prefix for generated resource names (3-10 lowercase letters/digits)
+  tags:                               # extra tags applied to every UMBRA resource
+    project: umbra
+    owner: platform-team
+
+# -----------------------------------------------------------------------------------------------------
+# PRODUCTION model — deploy checks the resource group, the Foundry account, the project and the deployment.
+# Existing ones are reused unchanged; missing ones are created exactly as described here (create: true).
+# Whatever deploy creates is owned by Terraform and removed by destroy; pre-existing resources never are.
+# -----------------------------------------------------------------------------------------------------
+production:
+  type: foundry                       # foundry (default) | external (any OpenAI-compatible endpoint)
+  foundry_resource_group: rg-ai-prod  # resource group of the account (created if missing)
+  foundry_account_name: my-foundry    # Foundry (AIServices) account, also its custom subdomain (created if missing)
+  project_name: my-project            # optional — Foundry project on the account (created if missing)
+  # location: swedencentral           # region for anything created here; defaults to umbra.location
+  # create: true                      # true (default) = create what is missing; false = everything must exist
+  deployment_name: gpt-4o-prod        # deployment to reuse, or create if missing
+  model_name: gpt-4o                  # catalog model name (used for creation, reports and price lookup)
+  # model_format: OpenAI              # creation only; defaults to OpenAI
+  # model_version: "2024-11-20"       # creation only; defaults to the catalog default version (latest if none)
+  # sku: GlobalStandard               # creation only; defaults to GlobalStandard
+  # capacity: 1                       # creation only; TPM in thousands (or PTU); defaults to 1
+  api_version: 2024-10-21             # Azure OpenAI data-plane API version used by the APIM backend
+  # base_url: https://my-llm.example.com/v1   # only for type: external
+  # api_key_secret: production-api-key        # only for type: external (Key Vault secret name)
+  pricing:                            # ./umbra.sh pricing update writes the official Azure prices here
+    input_per_1m: 2.50                # price per 1M input tokens
+    output_per_1m: 10.00              # price per 1M output tokens
+    cached_input_per_1m: 1.25         # optional — price per 1M cached input tokens (defaults to input price)
+    currency: USD                     # currency used in every report
+  dry_run:                            # optional — only used by `emulator --dry-run` to simulate this model
+    quality: 0.93                     # 0-1 probability an answer is fully correct
+    latency_ms: 950                   # base latency before token generation
+    tokens_per_second: 85             # simulated generation speed
+
+# -----------------------------------------------------------------------------------------------------
+# API MANAGEMENT — the gateway your client apps call.
+# -----------------------------------------------------------------------------------------------------
+apim:
+  mode: existing                      # existing = look up and ONLY add UMBRA objects | new = create an APIM
+  name: apim-contoso
+  resource_group: rg-integration
+  sku: Developer                      # only when mode = new: Developer|Basic|BasicV2|Standard|StandardV2|Premium
+  sku_capacity: 1                     # only when mode = new
+  publisher_email: admin@contoso.com  # only when mode = new
+  publisher_name: Contoso             # only when mode = new
+  api_path: umbra/openai              # path of the UMBRA API: https://<gateway>/umbra/openai/deployments/...
+  shadow:
+    enabled: true                     # master switch for mirroring (named value umbra-shadow-enabled)
+    mode: eventhub                    # eventhub (default): log-to-eventhub -> Shadow Dispatcher fans out
+                                      # apim-fanout: send-one-way-request per candidate straight from APIM
+                                      #              (reference-repo behaviour; Foundry/HTTPS candidates only)
+    sampling_percent: 100             # % of eligible production calls mirrored (0-100)
+    include_operations: [chat/completions]   # operations mirrored (suffix match on the URL path)
+    redact_pii: false                 # true = mask e-mails, phone numbers, card / IBAN-like numbers before capture
+    max_body_chars: 60000             # request / response bodies are truncated to this size (Event Hubs 200 KB cap)
+
+# -----------------------------------------------------------------------------------------------------
+# CANDIDATES — any number, any mix of provider types. All are called through an OpenAI-compatible
+# chat-completions contract. Common optional keys for every candidate:
+#   enabled: true                     # false = keep in config but do not call
+#   display_name: "Llama 3.3 70B"     # name shown in reports (defaults to id)
+#   timeout_seconds: 120              # per call
+#   retries: 2                        # on 429 / 5xx / timeout, exponential back-off honouring Retry-After
+#   max_concurrency: 8                # in-flight calls for this candidate inside one dispatcher instance
+#   min_max_tokens: 0                 # floor for max_tokens (reasoning models need room to think)
+#   drop_params: [logprobs]           # extra request fields removed for this provider
+#   request_overrides: { temperature: 0.2 }   # merged into the request body
+#   pricing: { input_per_1m, output_per_1m, cached_input_per_1m } or { per_hour } for fixed-cost hosting
+#            (foundry / fireworks-foundry / baseten-foundry: ./umbra.sh pricing update writes the official prices)
+#   dry_run: { quality, latency_ms, tokens_per_second }   # simulation profile for emulator --dry-run
+#
+# Types:
+#   foundry            Foundry catalog model (OpenAI, Microsoft, Mistral AI, ...) deployed on a Foundry account
+#   fireworks-foundry  Fireworks model on Foundry (FW-* catalog models, format Fireworks; feature Fireworks.EnableDeploy)
+#   baseten-foundry    Baseten model on Foundry (B10-* catalog models, format Baseten; feature Baseten.EnableDeploy)
+#   custom-foundry     fine-tuned or self-hosted model already running in Foundry: an existing deployment on an
+#                      account, or a managed compute endpoint (base_url + key). Referenced only, never created.
+#   external           any OpenAI-compatible endpoint: Fireworks / Baseten APIs, vLLM, TGI, Ollama, AKS, VM ...
+#
+# foundry, fireworks-foundry and baseten-foundry accept foundry_resource_group, foundry_account_name, project_name and
+# location (each defaults to the production value). deploy checks each of them plus the deployment and, with
+# create: true (default), creates whatever is missing; with create: false they must all exist. Common keys:
+#   deployment_name / model_name      required; model_format defaults to OpenAI | Fireworks | Baseten per type
+#   model_version, sku (GlobalStandard), capacity (50)   used only when the deployment is created
+#   auth: managed_identity (default) | key (key read from Key Vault secret api_key_secret)
+# -----------------------------------------------------------------------------------------------------
+candidates:
+  # Foundry catalog model on the production account / resource group / project (all defaults).
+  - id: foundry-mini
+    type: foundry
+    deployment_name: gpt-4.1-mini
+    model_name: gpt-4.1-mini
+    # foundry_resource_group: rg-ai-candidates   # defaults to production.foundry_resource_group
+    # foundry_account_name: my-foundry-cand      # defaults to production.foundry_account_name
+    # project_name: umbra-candidates             # defaults to production.project_name
+    # location: swedencentral                    # defaults to production.location, then umbra.location
+    # create: true                               # false = account, project and deployment must already exist
+    # model_version: "2025-04-14"
+    # sku: GlobalStandard                        # Standard | GlobalStandard | DataZoneStandard | ProvisionedManaged
+    # capacity: 50                               # TPM in thousands (or PTU for ProvisionedManaged)
+    pricing: { input_per_1m: 0.40, output_per_1m: 1.60 }
+
+  # Fireworks on Foundry, on its own resource group / account / project (created when missing).
+  - id: fw-deepseek
+    type: fireworks-foundry
+    foundry_resource_group: rg-ai-candidates
+    foundry_account_name: my-foundry-cand
+    project_name: umbra-candidates
+    deployment_name: fw-deepseek-v3
+    model_name: FW-DeepSeek-V3
+    pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }
+
+  # Baseten on Foundry (B10-* catalog models), on the production account.
+  - id: bt-glm
+    type: baseten-foundry
+    deployment_name: bt-glm
+    model_name: B10-GLM-5.3
+    pricing: { input_per_1m: 0.60, output_per_1m: 2.20 }
+
+  # Fine-tuned model already deployed on a Foundry account (never created). For a self-hosted model on Foundry
+  # managed compute use base_url + model + api_key_secret instead of the deployment.
+  - id: ft-mini
+    type: custom-foundry
+    deployment_name: gpt-4.1-mini-ft-support
+    # foundry_account_name: my-foundry           # defaults to production.foundry_account_name
+    # base_url: https://my-endpoint.swedencentral.inference.ml.azure.com/v1
+    # model: my-custom-model
+    # api_key_secret: ft-mini-key
+    pricing: { input_per_1m: 0.80, output_per_1m: 3.20 }
+
+  # Baseten Model APIs (base_url https://inference.baseten.co/v1) or a dedicated deployment
+  # (base_url https://model-<id>.api.baseten.co/environments/production/sync/v1).
+  - id: bt-qwen
+    type: external
+    model: <baseten-model-id-or-slug>
+    base_url: https://inference.baseten.co/v1
+    api_key_secret: baseten-api-key
+    pricing: { input_per_1m: 0.0, output_per_1m: 0.0 }   # 0 = unpriced -> reported as a warning
+
+  - id: vllm-onprem
+    type: external
+    base_url: https://my-vllm.example.com/v1
+    model: mistral-small
+    auth:
+      header: Authorization           # header carrying the credential (use "none" for no auth)
+      secret: selfhosted-key          # Key Vault secret name
+      prefix: "Bearer "               # prepended to the secret value
+    pricing: { per_hour: 3.20 }       # fixed-cost option: monthly cost = per_hour x 730 h
+
+# -----------------------------------------------------------------------------------------------------
+# JUDGE — LLM-as-judge used by the evaluators. Use a model that differs from the production model.
+# type foundry: like production, deploy checks the resource group, account, project and deployment of the
+# judge; existing ones are reused unchanged, missing ones are created as described here (create: true).
+# A judge that uses the same deployment as production or a candidate simply shares it.
+# -----------------------------------------------------------------------------------------------------
+judge:
+  type: foundry                       # foundry | azure | openai | mock (mock = deterministic heuristic, demos/tests)
+  foundry_account_name: my-foundry    # defaults to production.foundry_account_name
+  # foundry_resource_group: rg-ai-prod   # defaults to production.foundry_resource_group
+  # project_name: my-project             # defaults to production.project_name
+  # location: swedencentral              # defaults to production.location, then umbra.location
+  # create: true                         # false = resource group, account, project and deployment must exist
+  deployment_name: gpt-4.1
+  # model_name: gpt-4.1                  # catalog model when created; defaults to model, then deployment_name
+  # model_format: OpenAI                 # creation only
+  # model_version: "2025-04-14"          # creation only; defaults to the catalog default version
+  # sku: GlobalStandard                  # creation only
+  # capacity: 50                         # creation only; TPM in thousands (or PTU)
+  # pricing: { input_per_1m: 2.00, output_per_1m: 8.00 }   # informational; written by ./umbra.sh pricing update
+  # endpoint: https://my-foundry.services.ai.azure.com   # optional override (required for openai)
+  # api_version: 2024-10-21                              # for type: azure
+  # api_key_env: UMBRA_JUDGE_API_KEY                     # optional: env var holding a key (default keyless / Entra ID)
+  # embeddings_deployment: text-embedding-3-small        # optional: semantic similarity via embeddings
+  rubric: config/rubrics/default.yaml # criteria, weights, prompt, thresholds (see docs/evaluator.html)
+
+# -----------------------------------------------------------------------------------------------------
+# CAPTURE — where mirrored traffic and candidate results land.
+# -----------------------------------------------------------------------------------------------------
+capture:
+  sink: eventhub                      # eventhub | storage | appinsights  (APIM -> capture transport)
+  retention_days: 30                  # Event Hubs retention / blob lifecycle / Log Analytics retention
+  results_store: blob                 # blob | cosmos | table  (where the dispatcher writes umbra-capture/v1 records)
+  # event_hub: { sku: Standard, partitions: 4, name: umbra-requests }
+
+# -----------------------------------------------------------------------------------------------------
+# DISPATCHER — the service that replays mirrored requests to every enabled candidate.
+# -----------------------------------------------------------------------------------------------------
+dispatcher:
+  hosting: function                   # function (Flex Consumption, Event Hub trigger) | containerapp_job (event-driven KEDA job)
+  default_timeout_seconds: 120
+  default_retries: 2
+  default_max_concurrency: 8
+  # stream: false                     # true = call candidates with stream=true to measure TTFT
+
+# -----------------------------------------------------------------------------------------------------
+# EVALUATION — defaults for the evaluators (CLI flags override these).
+# -----------------------------------------------------------------------------------------------------
+evaluation:
+  monthly_requests: auto              # auto = extrapolate from captured traffic; or a number, e.g. 1500000
+  output_dir: results                 # results/<run-id>/results.json + scoreboard.html

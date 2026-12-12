@@ -1,0 +1,19 @@
+Usage: ./umbra.sh check quota [--region <region>] [--filter <text>] [--brief] [--config <file>] [--output table|json]
+
+Lists the quota of a region (az cognitiveservices usage list: usage name, current value, limit, unit) and its
+model catalog (az cognitiveservices model list: name, version, format, SKUs, capacity default/max, retirement),
+then sums the capacity of the missing deployments deploy would create (production, foundry / fireworks-foundry /
+baseten-foundry candidates and the judge, with create: true) on accounts in that region - existing, or created in
+their location - per usage pool (e.g. OpenAI.GlobalStandard.gpt-4.1-mini) and compares it with the free quota
+(limit - current). Deployments that already exist are not counted.
+
+Flags
+  --region, --location, -l <r>   Azure region (default umbra.location)
+  --filter <text>                Only show quota lines / models containing <text> (case-insensitive)
+  --brief                        Skip the full quota and catalog tables (used by preflight)
+  --config <file>                Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>                 table | json
+  --no-color                     Disable colours
+  --help                         This help
+
+Exit codes: 0 OK, 1 not enough quota / model not available, 2 az missing or not signed in

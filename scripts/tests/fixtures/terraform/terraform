@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+[[ -n "${TF_STUB_LOG:-}" ]] && printf 'terraform %s\n' "$*" >> "$TF_STUB_LOG"
+case "$2" in
+  init|apply) exit 0 ;;
+  plan) exit "${TF_STUB_PLAN_EXIT:-0}" ;;
+  output) cat "${TF_STUB_OUTPUTS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/tf-outputs.json}" ;;
+  state)
+    if [[ -n "${TF_STUB_STATE:-}" ]]; then cat "$TF_STUB_STATE"; exit $?; fi
+    printf 'No state file was found!\n' >&2; exit 1 ;;
+  *) printf 'Unexpected Terraform test command: %s\n' "$*" >&2; exit 3 ;;
+esac

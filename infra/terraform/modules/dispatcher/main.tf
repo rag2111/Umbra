@@ -170,6 +170,29 @@ resource "azurerm_function_app_flex_consumption" "dispatcher" {
   depends_on = [azurerm_role_assignment.function_storage]
 }
 
+# azurerm_function_app_flex_consumption (4.x) always writes AzureWebJobsStorage as a connection string, with an empty
+# AccountKey when storage_authentication_type is UserAssignedIdentity. The Functions host prefers it over the
+# AzureWebJobsStorage__* identity settings and fails with 403 (shared keys are disabled), so the Event Hubs trigger
+# never starts. The app settings are re-written through ARM without the key-based entries; replace_triggered_by
+# re-applies them whenever azurerm updates the app.
+resource "azapi_resource_action" "function_identity_storage" {
+  count = local.is_function ? 1 : 0
+
+  type        = "Microsoft.Web/sites/config@2024-04-01"
+  resource_id = "${azurerm_function_app_flex_consumption.dispatcher[0].id}/config/appsettings"
+  method      = "PUT"
+
+  body = {
+    properties = merge(local.function_settings, {
+      APPLICATIONINSIGHTS_CONNECTION_STRING = var.app_insights_connection_string
+    })
+  }
+
+  lifecycle {
+    replace_triggered_by = [azurerm_function_app_flex_consumption.dispatcher[0]]
+  }
+}
+
 # =====================================================================================================================
 # hosting = containerapp_job: Container Apps environment + event-driven job (KEDA azure-eventhub scaler)
 # =====================================================================================================================

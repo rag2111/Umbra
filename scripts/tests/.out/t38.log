@@ -1,0 +1,20 @@
+
+== Quota and model catalog in swedencentral ==
+INFO  quota        requested capacity             no deployments to create (create: true) in swedencentral
+INFO  quota        summary                        6 quota line(s), 3 catalog model version(s) shown in swedencentral
+
+Quota in swedencentral (filter: gpt-4.1)
+Usage name                          Used  Limit  Free  Unit
+----------------------------------  ----  -----  ----  -----
+OpenAI.GlobalStandard.gpt-4.1-mini  50    1000   950   Count
+OpenAI.GlobalStandard.gpt-4.1       100   500    400   Count
+OpenAI.GlobalStandard.gpt-4.1-nano  0     200    200   Count
+
+Model catalog in swedencentral (filter: gpt-4.1)
+Model         Version     Format  Lifecycle           SKU capacity (default/max)                        Retirement
+------------  ----------  ------  ------------------  ------------------------------------------------  ----------
+gpt-4.1-mini  2025-04-14  OpenAI  GenerallyAvailable  GlobalStandard 50/2000; DataZoneStandard 50/1000  -
+gpt-4.1       2025-04-14  OpenAI  GenerallyAvailable  GlobalStandard 100/1000                           -
+gpt-4.1-nano  2025-04-14  OpenAI  GenerallyAvailable  GlobalStandard 50/500; DataZoneStandard 50/200    -
+
+Summary: 0 PASS, 0 WARN, 0 FAIL, 2 INFO

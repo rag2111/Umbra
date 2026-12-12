@@ -1,0 +1,7 @@
+
+== API Management apim-umbra (rg-umbra-dev) ==
+INFO  apim         exists                         apim-umbra not found in rg-umbra-dev - will be created by Terraform (apim.mode = new)
+PASS  apim         name availability              apim-umbra is available (apim-umbra.azure-api.net)
+INFO  apim         sku                            StandardV2 x1 will be created (v2 tiers deploy in minutes, classic tiers take 30-45 minutes)
+
+Summary: 1 PASS, 0 WARN, 0 FAIL, 2 INFO

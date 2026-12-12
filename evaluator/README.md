@@ -119,7 +119,7 @@ From `config/umbra.config.yaml` (full reference: `config/umbra.config.example.ya
 | `candidates[].pricing` | token pricing as above, or `per_hour` for fixed-cost hosting; all zero = **unpriced** (warning) |
 | `judge.type` | `foundry` \| `azure` \| `openai` \| `mock` |
 | `judge.deployment_name` / `model` | judge model (a rubric `judge.model` overrides it) |
-| `judge.foundry_account_name`, `endpoint`, `api_version`, `api_key_env` | judge endpoint and auth (see [Judges](#judges)) |
+| `judge.foundry_account_name`, `endpoint`, `api_version`, `api_key_env` | judge endpoint and auth (see [Judges](#judges)). The other `judge` keys (`foundry_resource_group`, `project_name`, `location`, `create`, `model_name`, `model_format`, `model_version`, `sku`, `capacity`) are only used by `./umbra.sh deploy` to create a missing judge deployment, and `judge.pricing` (written by `./umbra.sh pricing update`) is informational; all are ignored here |
 | `judge.embeddings_deployment` | optional — semantic similarity via embeddings instead of the hashed fallback |
 | `judge.rubric` | default rubric file |
 | `judge.temperature`, `judge.workers` | override the rubric's judge temperature / worker count |

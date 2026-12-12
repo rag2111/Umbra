@@ -1,0 +1,10 @@
+
+== Test call to foundry-mini ==
+FAIL  candidates   test foundry-mini              HTTP 404 after 82 ms calling https://umbra-foundry.openai.azure.com/openai/v1/chat/completions: (ResourceNotFound) az stub: no fixture for: rest --method post --resource https://cognitiveservices.azure.com --url https://umbra-foundry.openai.azure.com/openai/v1/chat/completions --body @/mnt/c/SourceCode/Umbra-kit...
+
+Test call foundry-mini
+Status  Latency (ms)  Prompt tokens  Completion tokens  Cost  Answer (first 200 chars)
+------  ------------  -------------  -----------------  ----  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+404     82            -              -                  -     (ResourceNotFound) az stub: no fixture for: rest --method post --resource https://cognitiveservices.azure.com --url https://umbra-foundry.openai.azure.com/openai/v1/chat/completions --body @/mnt/c/SourceCode/Umbra-kit...
+
+Summary: 0 PASS, 0 WARN, 1 FAIL, 0 INFO

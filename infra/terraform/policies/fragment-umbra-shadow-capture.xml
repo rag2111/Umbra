@@ -46,7 +46,7 @@
 		if (skip == "true" || skip == "1") { return false; }
 		var force = context.Request.Headers.GetValueOrDefault("x-umbra-force", context.Request.Headers.GetValueOrDefault("x-shadow-force", "")).ToLower();
 		if (force == "true" || force == "1") { return true; }
-		double rate = double.Parse("{{umbra-sampling-percent}}", System.Globalization.CultureInfo.InvariantCulture);
+		double rate = (double)JToken.Parse("{{umbra-sampling-percent}}");
 		return rate > new Random(Guid.NewGuid().GetHashCode()).NextDouble() * 100.0;
 	}" />
 	<choose>

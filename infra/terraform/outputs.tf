@@ -129,13 +129,30 @@ output "candidate_backends" {
 }
 
 output "foundry_endpoints" {
-  description = "Foundry accounts referenced by the config (looked up, never modified): name -> endpoint."
+  description = "Foundry accounts referenced by the config (existing or created by UMBRA): name -> endpoint."
   value       = { for k, a in local.foundry_accounts : k => a.endpoint }
 }
 
+output "foundry_created" {
+  description = "Foundry resources created and owned by this deployment (removed by destroy): resource groups, accounts, projects, production / judge / candidate deployments."
+  value = {
+    resource_groups       = [for rg in azurerm_resource_group.foundry : rg.id]
+    accounts              = [for a in azurerm_cognitive_account.foundry : a.id]
+    projects              = [for p in azurerm_cognitive_account_project.foundry : p.id]
+    production_deployment = one(azurerm_cognitive_deployment.production[*].id)
+    judge_deployment      = one(azurerm_cognitive_deployment.judge[*].id)
+    candidate_deployments = module.candidates.deployment_ids
+  }
+}
+
 output "created_by_umbra" {
-  description = "Every resource id created by this deployment. Existing APIM / Foundry resources are never in this list."
+  description = "Every resource id created by this deployment. Pre-existing APIM / Foundry resources are never in this list."
   value = concat(
+    [for rg in azurerm_resource_group.foundry : rg.id],
+    [for a in azurerm_cognitive_account.foundry : a.id],
+    [for p in azurerm_cognitive_account_project.foundry : p.id],
+    azurerm_cognitive_deployment.production[*].id,
+    azurerm_cognitive_deployment.judge[*].id,
     module.core.created_ids,
     module.capture.created_ids,
     module.apim.created_ids,

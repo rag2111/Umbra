@@ -1,0 +1,29 @@
+Usage: ./umbra.sh deploy [--plan-only] [--auto-approve] [--skip-preflight] [--dispatcher-package <zip>]
+                         [--config <file>] [--output table|json]
+
+  1. ./umbra.sh preflight (unless --skip-preflight); stops on NOT READY
+  2. terraform -chdir=infra/terraform init -input=false
+  3. Foundry check: the resource group, account, project and deployment of production (type foundry) and of every
+     foundry / fireworks-foundry / baseten-foundry candidate. Existing ones are reused unchanged; missing ones
+     (create: true, the default) are catalog-validated and handed to Terraform to create; with create: false they
+     must exist. Written to .umbra/foundry-provision.tfvars.json (resources already in the Terraform state stay owned).
+  4. terraform -chdir=infra/terraform plan -input=false -var config_path=<absolute config path>
+     -var subscription_id=<active az subscription> -var-file=.umbra/foundry-provision.tfvars.json
+     [-var dispatcher_package_path=<zip>] -out tfplan
+  5. terraform -chdir=infra/terraform apply -input=false tfplan  (asks for confirmation unless --auto-approve)
+  6. terraform output -json > .umbra/outputs.json (mode 600) and ./umbra.sh env
+Idempotent: re-running applies only the differences. Pre-existing APIM / Foundry resources are Terraform data
+sources and are never modified beyond the UMBRA objects; Foundry resources created by deploy are owned by
+Terraform and removed by ./umbra.sh destroy. --plan-only never creates anything.
+
+Flags
+  --plan-only        Stop after the plan (tfplan is kept in infra/terraform)
+  --auto-approve     Apply without asking (required when not running in a terminal)
+  --skip-preflight   Do not run preflight first
+  --dispatcher-package <zip>  Pre-built Shadow Dispatcher zip (Terraform variable dispatcher_package_path)
+  --config <file>    Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>     table | json (Terraform output then goes to stderr)
+  --no-color         Disable colours
+  --help             This help
+
+Exit codes: 0 deployed (or planned), 1 preflight NOT READY / Terraform failed / not confirmed, 2 prerequisites missing

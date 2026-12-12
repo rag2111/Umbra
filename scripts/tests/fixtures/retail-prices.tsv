@@ -1,0 +1,21 @@
+gpt 4o 1120 Inp glbl Tokens	1K	0.0025	2024-11-20T00:00:00Z
+gpt 4o 1120 Outp glbl Tokens	1K	0.01	2024-11-20T00:00:00Z
+gpt 4o 1120 cached Inp glbl Tokens	1K	0.00125	2024-11-20T00:00:00Z
+gpt 4o 1120 Batch Inp glbl Tokens	1K	0.00125	2024-11-20T00:00:00Z
+gpt-4o-0806-Inp-glbl Tokens	1K	0.003	2024-08-01T00:00:00Z
+gpt-4o-0806-Outp-glbl Tokens	1K	0.012	2024-08-01T00:00:00Z
+gpt 4.1 mini Inp glbl Tokens	1K	0.0004	2025-04-01T00:00:00Z
+gpt 4.1 mini Outp glbl Tokens	1K	0.0016	2025-04-01T00:00:00Z
+gpt 4.1 mini cached Inp glbl Tokens	1K	0.0001	2025-04-01T00:00:00Z
+gpt 4.1 mini Inp Data Zone Tokens	1K	0.00044	2025-04-01T00:00:00Z
+gpt-4.1-mini-ft input global Tokens	1K	0.0004	2025-04-01T00:00:00Z
+gpt 4.1 Inp glbl Tokens	1K	0.002	2025-04-01T00:00:00Z
+gpt 4.1 Outp glbl Tokens	1K	0.008	2025-04-01T00:00:00Z
+gpt 4.1 cached Inp glbl Tokens	1K	0.0005	2025-04-01T00:00:00Z
+gpt-4.1-ft hosting global Unit	1 Hour	1.7	2025-04-01T00:00:00Z
+FW DeepSeek V3 Inp Tokens	1K	0.00114	2025-06-01T00:00:00Z
+FW DeepSeek V3 Outp Tokens	1K	0.00456	2025-06-01T00:00:00Z
+GLM 5.3 Inp Gl 1M Tokens	1M	1.4	2026-10-01T00:00:00Z
+GLM 5.3 Opt Gl 1M Tokens	1M	4.4	2026-10-01T00:00:00Z
+GLM 5.3 cd Inp Gl 1M Tokens	1M	0.14	2026-10-01T00:00:00Z
+Provisioned Managed Global Unit	1/Hour	1.0	2026-10-01T00:00:00Z

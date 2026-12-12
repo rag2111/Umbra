@@ -1,0 +1,19 @@
+a.b=x # not a comment
+a.c d=it's
+a.e.0=1
+a.e.1=two, three
+a.e.2.f=g
+a.e.2.h.0=i
+a.e.2.h.1=j
+list.0=x
+list.1.y=1
+list.1.z.0=p
+list.1.z.1.q=r
+list.1.z.1.s=t
+url=https://a.b/c?d=e#frag
+json=[1,"two, three",{"f":"g","h":["i","j"]}]
+get=42
+str=x"y
+z
+uni=été
+obj={"b":[1,2]}

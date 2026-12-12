@@ -1,0 +1,18 @@
+
+== Foundry account my-foundry (rg-ai-prod) ==
+PASS  foundry      exists                         my-foundry in rg-ai-prod (swedencentral), sku S0, provisioning state Succeeded
+PASS  foundry      kind                           AIServices
+INFO  foundry      endpoint                       https://my-foundry.cognitiveservices.azure.com/ (custom subdomain my-foundry)
+PASS  foundry      local auth                     disabled - keyless access through managed identities (recommended)
+PASS  foundry      public network                 publicNetworkAccess Enabled
+INFO  foundry      deployments                    3 deployment(s) on my-foundry
+INFO  foundry      configuration                  no configured deployment uses my-foundry
+
+Deployments in my-foundry
+Deployment    Model         Version     Format  SKU             Capacity          RAI policy           State
+------------  ------------  ----------  ------  --------------  ----------------  -------------------  ---------
+gpt-4o-prod   gpt-4o        2024-11-20  OpenAI  GlobalStandard  150 (150000 TPM)  Microsoft.DefaultV2  Succeeded
+gpt-4.1-mini  gpt-4.1-mini  2025-04-14  OpenAI  GlobalStandard  50 (50000 TPM)    Microsoft.DefaultV2  Succeeded
+gpt-4.1       gpt-4.1       2025-04-14  OpenAI  GlobalStandard  100 (100000 TPM)  Microsoft.DefaultV2  Succeeded
+
+Summary: 4 PASS, 0 WARN, 0 FAIL, 3 INFO

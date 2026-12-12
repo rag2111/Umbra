@@ -23,7 +23,7 @@ if HAS_HTTPX:
 
 
 def _cand(**extra):
-    raw = {"candidates": [{"id": "c1", "type": "selfhosted", "model": "m", "base_url": "https://llm.test/v1", **extra}]}
+    raw = {"candidates": [{"id": "c1", "type": "external", "model": "m", "base_url": "https://llm.test/v1", "auth": "none", **extra}]}
     return build_config(raw).candidates[0]
 
 

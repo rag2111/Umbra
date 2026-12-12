@@ -1,0 +1,7 @@
+
+== Deploy UMBRA (/mnt/c/SourceCode/Umbra-kit/config/umbra.config.yaml) ==
+INFO  deploy       preflight                      skipped (--skip-preflight)
+PASS  deploy       terraform init                 /mnt/c/SourceCode/Umbra-kit/infra/terraform
+FAIL  deploy       terraform state                terraform state list failed: cat: /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/no-such-state.txt: No such file or directory 
+
+Summary: 1 PASS, 0 WARN, 1 FAIL, 1 INFO

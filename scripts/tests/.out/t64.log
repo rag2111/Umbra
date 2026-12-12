@@ -1,0 +1,7 @@
+
+== Configuration /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/cand.yaml ==
+WARN  config       candidates[5].model            placeholder value '<baseten-model-id-or-slug>' - replace it before deploying
+WARN  config       candidates[5].pricing          all prices are 0 - the model is reported as unpriced
+PASS  config       schema                         configuration is valid: 8 candidate(s) (foundry, fireworks-foundry, baseten-foundry, custom-foundry, external), apim.mode existing, shadow.mode eventhub
+
+Summary: 1 PASS, 2 WARN, 0 FAIL, 0 INFO

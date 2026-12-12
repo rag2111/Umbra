@@ -25,19 +25,27 @@ umbra:
     owner: platform-team
 
 # -----------------------------------------------------------------------------------------------------
-# PRODUCTION model — the model your users get answers from. UMBRA never modifies or recreates it.
+# PRODUCTION model — deploy checks the resource group, the Foundry account, the project and the deployment.
+# Existing ones are reused unchanged; missing ones are created exactly as described here (create: true).
+# Whatever deploy creates is owned by Terraform and removed by destroy; pre-existing resources never are.
 # -----------------------------------------------------------------------------------------------------
 production:
   type: foundry                       # foundry (default) | external (any OpenAI-compatible endpoint)
-  foundry_account_name: my-foundry    # existing Azure AI Foundry / Azure OpenAI account (looked up, never created)
-  foundry_resource_group: rg-ai-prod
-  project_name: my-project            # optional — Foundry project, informational only
-  deployment_name: gpt-4o-prod        # existing deployment name
-  model_name: gpt-4o                  # catalog model name (used for reports and price lookup)
+  foundry_resource_group: rg-ai-prod  # resource group of the account (created if missing)
+  foundry_account_name: my-foundry    # Foundry (AIServices) account, also its custom subdomain (created if missing)
+  project_name: my-project            # optional — Foundry project on the account (created if missing)
+  # location: swedencentral           # region for anything created here; defaults to umbra.location
+  # create: true                      # true (default) = create what is missing; false = everything must exist
+  deployment_name: gpt-4o-prod        # deployment to reuse, or create if missing
+  model_name: gpt-4o                  # catalog model name (used for creation, reports and price lookup)
+  # model_format: OpenAI              # creation only; defaults to OpenAI
+  # model_version: "2024-11-20"       # creation only; defaults to the catalog default version (latest if none)
+  # sku: GlobalStandard               # creation only; defaults to GlobalStandard
+  # capacity: 1                       # creation only; TPM in thousands (or PTU); defaults to 1
   api_version: 2024-10-21             # Azure OpenAI data-plane API version used by the APIM backend
   # base_url: https://my-llm.example.com/v1   # only for type: external
   # api_key_secret: production-api-key        # only for type: external (Key Vault secret name)
-  pricing:
+  pricing:                            # ./umbra.sh pricing update writes the official Azure prices here
     input_per_1m: 2.50                # price per 1M input tokens
     output_per_1m: 10.00              # price per 1M output tokens
     cached_input_per_1m: 1.25         # optional — price per 1M cached input tokens (defaults to input price)
@@ -81,46 +89,88 @@ apim:
 #   drop_params: [logprobs]           # extra request fields removed for this provider
 #   request_overrides: { temperature: 0.2 }   # merged into the request body
 #   pricing: { input_per_1m, output_per_1m, cached_input_per_1m } or { per_hour } for fixed-cost hosting
+#            (foundry / fireworks-foundry / baseten-foundry: ./umbra.sh pricing update writes the official prices)
 #   dry_run: { quality, latency_ms, tokens_per_second }   # simulation profile for emulator --dry-run
+#
+# Types:
+#   foundry            Foundry catalog model (OpenAI, Microsoft, Mistral AI, ...) deployed on a Foundry account
+#   fireworks-foundry  Fireworks model on Foundry (FW-* catalog models, format Fireworks; feature Fireworks.EnableDeploy)
+#   baseten-foundry    Baseten model on Foundry (B10-* catalog models, format Baseten; feature Baseten.EnableDeploy)
+#   custom-foundry     fine-tuned or self-hosted model already running in Foundry: an existing deployment on an
+#                      account, or a managed compute endpoint (base_url + key). Referenced only, never created.
+#   external           any OpenAI-compatible endpoint: Fireworks / Baseten APIs, vLLM, TGI, Ollama, AKS, VM ...
+#
+# foundry, fireworks-foundry and baseten-foundry accept foundry_resource_group, foundry_account_name, project_name and
+# location (each defaults to the production value). deploy checks each of them plus the deployment and, with
+# create: true (default), creates whatever is missing; with create: false they must all exist. Common keys:
+#   deployment_name / model_name      required; model_format defaults to OpenAI | Fireworks | Baseten per type
+#   model_version, sku (GlobalStandard), capacity (50)   used only when the deployment is created
+#   auth: managed_identity (default) | key (key read from Key Vault secret api_key_secret)
 # -----------------------------------------------------------------------------------------------------
 candidates:
-  # Azure AI Foundry deployment — managed identity (preferred) or key. Set create: true to let Terraform
-  # create the deployment on the account (requires quota; see ./umbra.sh check quota).
+  # Foundry catalog model on the production account / resource group / project (all defaults).
   - id: foundry-mini
     type: foundry
-    foundry_account_name: my-foundry
-    # foundry_resource_group: rg-ai-prod      # defaults to production.foundry_resource_group
     deployment_name: gpt-4.1-mini
     model_name: gpt-4.1-mini
-    # create: false                           # true = Terraform creates this deployment
-    # model_format: OpenAI                    # catalog format when create: true (OpenAI, Microsoft, Mistral AI, Fireworks, ...)
+    # foundry_resource_group: rg-ai-candidates   # defaults to production.foundry_resource_group
+    # foundry_account_name: my-foundry-cand      # defaults to production.foundry_account_name
+    # project_name: umbra-candidates             # defaults to production.project_name
+    # location: swedencentral                    # defaults to production.location, then umbra.location
+    # create: true                               # false = account, project and deployment must already exist
     # model_version: "2025-04-14"
-    # sku: GlobalStandard                     # Standard | GlobalStandard | DataZoneStandard | ProvisionedManaged
-    # capacity: 50                            # TPM in thousands (or PTU for ProvisionedManaged)
-    # auth: managed_identity                  # managed_identity (default) | key (key read from Key Vault secret api_key_secret)
+    # sku: GlobalStandard                        # Standard | GlobalStandard | DataZoneStandard | ProvisionedManaged
+    # capacity: 50                               # TPM in thousands (or PTU for ProvisionedManaged)
     pricing: { input_per_1m: 0.40, output_per_1m: 1.60 }
 
-  # Fireworks AI — direct API (hosting: direct, default) or Fireworks models on Azure AI Foundry
-  # (hosting: foundry -> behaves like a foundry candidate; needs feature Fireworks.EnableDeploy).
+  # Fireworks on Foundry, on its own resource group / account / project (created when missing).
+  - id: fw-deepseek
+    type: fireworks-foundry
+    foundry_resource_group: rg-ai-candidates
+    foundry_account_name: my-foundry-cand
+    project_name: umbra-candidates
+    deployment_name: fw-deepseek-v3
+    model_name: FW-DeepSeek-V3
+    pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }
+
+  # Baseten on Foundry (B10-* catalog models), on the production account.
+  - id: bt-glm
+    type: baseten-foundry
+    deployment_name: bt-glm
+    model_name: B10-GLM-5.3
+    pricing: { input_per_1m: 0.60, output_per_1m: 2.20 }
+
+  # Fine-tuned model already deployed on a Foundry account (never created). For a self-hosted model on Foundry
+  # managed compute use base_url + model + api_key_secret instead of the deployment.
+  - id: ft-mini
+    type: custom-foundry
+    deployment_name: gpt-4.1-mini-ft-support
+    # foundry_account_name: my-foundry           # defaults to production.foundry_account_name
+    # base_url: https://my-endpoint.swedencentral.inference.ml.azure.com/v1
+    # model: my-custom-model
+    # api_key_secret: ft-mini-key
+    pricing: { input_per_1m: 0.80, output_per_1m: 3.20 }
+
+  # External OpenAI-compatible endpoints. Key in Key Vault (api_key_secret, default <id>-api-key, sent as
+  # "Authorization: Bearer <key>"), or an auth map for other headers; auth: none for no authentication.
   - id: fw-llama
-    type: fireworks
+    type: external
     model: accounts/fireworks/models/llama-v3p3-70b-instruct
     base_url: https://api.fireworks.ai/inference/v1
     api_key_secret: fireworks-api-key           # Key Vault secret name, never the key itself
     pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }
 
-  # Baseten — OpenAI-compatible Model APIs (base_url https://inference.baseten.co/v1) or a dedicated
-  # deployment (base_url https://model-<id>.api.baseten.co/environments/production/sync/v1).
+  # Baseten Model APIs (base_url https://inference.baseten.co/v1) or a dedicated deployment
+  # (base_url https://model-<id>.api.baseten.co/environments/production/sync/v1).
   - id: bt-qwen
-    type: baseten
+    type: external
     model: <baseten-model-id-or-slug>
     base_url: https://inference.baseten.co/v1
     api_key_secret: baseten-api-key
     pricing: { input_per_1m: 0.0, output_per_1m: 0.0 }   # 0 = unpriced -> reported as a warning
 
-  # Any OpenAI-compatible endpoint: vLLM, TGI, Ollama, AKS, Container Apps, VM ...
   - id: vllm-onprem
-    type: selfhosted
+    type: external
     base_url: https://my-vllm.example.com/v1
     model: mistral-small
     auth:
@@ -131,11 +181,24 @@ candidates:
 
 # -----------------------------------------------------------------------------------------------------
 # JUDGE — LLM-as-judge used by the evaluators. Use a model that differs from the production model.
+# type foundry: like production, deploy checks the resource group, account, project and deployment of the
+# judge; existing ones are reused unchanged, missing ones are created as described here (create: true).
+# A judge that uses the same deployment as production or a candidate simply shares it.
 # -----------------------------------------------------------------------------------------------------
 judge:
   type: foundry                       # foundry | azure | openai | mock (mock = deterministic heuristic, demos/tests)
   foundry_account_name: my-foundry    # defaults to production.foundry_account_name
+  # foundry_resource_group: rg-ai-prod   # defaults to production.foundry_resource_group
+  # project_name: my-project             # defaults to production.project_name
+  # location: swedencentral              # defaults to production.location, then umbra.location
+  # create: true                         # false = resource group, account, project and deployment must exist
   deployment_name: gpt-4.1
+  # model_name: gpt-4.1                  # catalog model when created; defaults to model, then deployment_name
+  # model_format: OpenAI                 # creation only
+  # model_version: "2025-04-14"          # creation only; defaults to the catalog default version
+  # sku: GlobalStandard                  # creation only
+  # capacity: 50                         # creation only; TPM in thousands (or PTU)
+  # pricing: { input_per_1m: 2.00, output_per_1m: 8.00 }   # informational; written by ./umbra.sh pricing update
   # endpoint: https://my-foundry.services.ai.azure.com   # optional override (required for openai)
   # api_version: 2024-10-21                              # for type: azure
   # api_key_env: UMBRA_JUDGE_API_KEY                     # optional: env var holding a key (default keyless / Entra ID)

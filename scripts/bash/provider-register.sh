@@ -1,27 +1,30 @@
 #!/usr/bin/env bash
-# umbra provider register - one-time provider onboarding: resource providers and the Fireworks.EnableDeploy
-# subscription feature (Fireworks on Foundry), Marketplace terms, and the provider API key in Key Vault.
+# umbra provider register - one-time provider onboarding: resource providers and the Fireworks.EnableDeploy /
+# Baseten.EnableDeploy subscription feature (models on Foundry), Marketplace terms, and the API key in Key Vault.
 set -o pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 
 usage() {
   cat <<'EOF'
-Usage: ./umbra.sh provider register --provider fireworks|baseten|selfhosted [--wait] [--timeout-minutes 40]
+Usage: ./umbra.sh provider register --provider fireworks|baseten|external [--wait] [--timeout-minutes 40]
                                     [--vault <name>] [--skip-key] [--config <file>] [--output table|json]
 
-  1. Azure side (fireworks): registers Microsoft.CognitiveServices and the subscription feature
-     Microsoft.CognitiveServices/Fireworks.EnableDeploy (Fireworks models on Foundry). With --wait the feature
-     state is polled every 30 s for up to 40 minutes, then the resource provider is re-registered so the
-     feature propagates (reference readiness-check behaviour). Baseten / self-hosted: N/A.
+Provider families: fireworks = fireworks-foundry + external candidates on api.fireworks.ai; baseten =
+baseten-foundry + external candidates on *.baseten.co; external = every other external candidate.
+  1. Azure side (fireworks / baseten): registers Microsoft.CognitiveServices and the subscription feature
+     Microsoft.CognitiveServices/Fireworks.EnableDeploy or Baseten.EnableDeploy (models on Foundry). With --wait
+     the feature state is polled every 30 s for up to 40 minutes, then the resource provider is re-registered so
+     the feature propagates (reference readiness-check behaviour). external: N/A.
   2. Marketplace: az term accept for every candidate with marketplace: { publisher, offer, plan }.
-  3. API key: read from FIREWORKS_API_KEY / BASETEN_API_KEY / SELFHOSTED_API_KEY or prompted securely
-     (hidden input), written with az keyvault secret set --file <temp file, mode 600, deleted afterwards> to
-     every secret named by the provider's candidates (api_key_secret / auth.secret). Never printed.
+  3. API key (external endpoints of the family): read from FIREWORKS_API_KEY / BASETEN_API_KEY / EXTERNAL_API_KEY
+     or prompted securely (hidden input), written with az keyvault secret set --file <temp file, mode 600, deleted
+     afterwards> to every secret named by those candidates (api_key_secret / auth.secret, default <id>-api-key).
+     Never printed. *-foundry candidates use managed identities and need no key.
 Idempotent: registered features, accepted terms and unchanged secrets are left as they are.
 
 Flags
-  --provider <name>        fireworks | baseten | selfhosted (required)
-  --wait                   Poll the Fireworks.EnableDeploy registration until Registered (max --timeout-minutes)
+  --provider <name>        fireworks | baseten | external (required)
+  --wait                   Poll the EnableDeploy feature registration until Registered (max --timeout-minutes)
   --timeout-minutes <n>    Polling timeout (default 40)
   --vault <name>           Key Vault (default: UMBRA_KEYVAULT_NAME, .umbra/outputs.json, vault tagged umbra)
   --skip-key               Do not store an API key
@@ -51,7 +54,7 @@ main() {
       *) umbra_common_flag "$@" || die_usage "unknown argument: $1"; shift "$UMBRA_SHIFT" ;;
     esac
   done
-  case "$provider" in fireworks|baseten|selfhosted) ;; "") die_usage "--provider is required" ;; *) die_usage "unsupported provider '$provider' (fireworks | baseten | selfhosted)" ;; esac
+  case "$provider" in fireworks|baseten|external) ;; "") die_usage "--provider is required" ;; *) die_usage "unsupported provider '$provider' (fireworks | baseten | external)" ;; esac
   is_int "$timeout" || die_usage "--timeout-minutes must be an integer"
   umbra_setup "provider register"
   cfg_load
@@ -59,8 +62,9 @@ main() {
   require_az
 
   # 1. Azure resource provider + feature --------------------------------------------------------------------------
-  if [[ "$provider" == "fireworks" ]]; then
-    local ns=Microsoft.CognitiveServices feat=Fireworks.EnableDeploy st
+  if [[ "$provider" == "fireworks" || "$provider" == "baseten" ]]; then
+    local ns=Microsoft.CognitiveServices feat st
+    feat=$(provider_feature "$provider")
     az_run provider show -n "$ns" --query registrationState -o tsv; st=${AZ_OUT%$'\n'}
     if [[ "$st" == "Registered" ]]; then
       pass provider "azure provider" "$ns already Registered"
@@ -114,8 +118,8 @@ main() {
   local -a direct=()
   n=$(cand_count)
   for ((i = 0; i < n; i++)); do
-    [[ "$(cand_get "$i" type)" == "$provider" ]] || continue
-    cand_is_foundry "$i" || direct+=("$i")
+    [[ "$(cand_provider "$i")" == "$provider" ]] || continue
+    cand_is_provisioned "$i" || direct+=("$i")
     pub=$(cand_get "$i" marketplace.publisher); off=$(cand_get "$i" marketplace.offer); plan=$(cand_get "$i" marketplace.plan)
     [[ -n "$pub" && -n "$off" && -n "$plan" ]] || continue
     any_mp=1; id=$(cand_get "$i" id)
@@ -141,8 +145,8 @@ main() {
     [[ -n "$s" ]] && ! in_list "$s" "${secrets[@]}" && secrets+=("$s")
   done
   if (( ${#secrets[@]} == 0 )); then
-    if (( ${#direct[@]} == 0 && n > 0 )) && [[ "$provider" == "fireworks" ]]; then
-      info provider "api key" "no direct Fireworks candidate - Fireworks on Foundry uses managed identities, no key needed"
+    if (( ${#direct[@]} == 0 && n > 0 )) && [[ "$provider" != "external" ]]; then
+      info provider "api key" "no external $(provider_label "$provider") candidate - $provider-foundry uses managed identities, no key needed"
       umbra_finish
     fi
     secrets=("$provider-api-key")

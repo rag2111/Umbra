@@ -160,7 +160,7 @@
   /* ------------------------------------------------------------------ table of contents + scroll spy */
   function slug(text) { return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
   function initToc() {
-    var toc = document.querySelector("[data-toc]");
+    var toc = document.querySelector("aside[data-toc], nav[data-toc]");
     var content = document.querySelector(".doc-content");
     if (!toc || !content) { return; }
     var heads = content.querySelectorAll("h2");

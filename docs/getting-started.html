@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="UMBRA">
   <meta property="og:title" content="Getting started · UMBRA">
   <meta property="og:description" content="Install prerequisites, run preflight checks, configure umbra.config.yaml, deploy UMBRA on a new or existing Azure API Management, smoke test, evaluate, publish the scoreboard and clean up.">
-  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta property="og:image" content="assets/umbra-og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/umbra-mark.png">
@@ -76,7 +76,7 @@
                 <tr><td>Terraform</td><td><code>deploy</code> / <code>destroy</code></td><td>Uses the <code>azurerm</code> and <code>azapi</code> providers; reads <code>config/umbra.config.yaml</code> with <code>yamldecode</code>.</td></tr>
                 <tr><td>Bash <em>or</em> PowerShell 7</td><td><code>./umbra.sh</code> / <code>./umbra.ps1</code></td><td>Feature-identical. Windows users can use either PowerShell or WSL.</td></tr>
                 <tr><td>Python 3 <em>or</em> .NET SDK</td><td>Evaluator and emulator</td><td>Pick one with <code>--lang python|dotnet</code>; both produce identical <code>results.json</code>.</td></tr>
-                <tr><td>A production Foundry deployment</td><td>The model you compare against</td><td>Looked up, never modified. An external OpenAI-compatible endpoint also works (<code>production.type: external</code>).</td></tr>
+                <tr><td>A Foundry account for production</td><td>The model you compare against</td><td>The account must exist. <code>deploy</code> reuses the configured deployment unchanged or creates it if missing, after confirmation. An external OpenAI-compatible endpoint also works (<code>production.type: external</code>).</td></tr>
                 <tr><td>Candidate access</td><td>Models to test</td><td>Foundry quota and/or Fireworks / Baseten API keys, or your own endpoint. <a href="security.html#data">Get data-handling approval</a> before sending real prompts to third parties.</td></tr>
               </tbody>
             </table>
@@ -86,7 +86,7 @@
 
         <section aria-labelledby="preflight">
           <h2 id="preflight">2. Run preflight</h2>
-          <p><code>preflight</code> runs every check in one go: sign-in and subscription, role assignments, resource providers, the configuration schema, APIM (when <code>mode: existing</code>), the production Foundry account and deployment, regional quota for candidates with <code>create: true</code>, and provider checks for Fireworks / Baseten / self-hosted candidates.</p>
+          <p><code>preflight</code> runs every check in one go: sign-in and subscription, role assignments, resource providers, the configuration schema, APIM (when <code>mode: existing</code>), the production, candidate and judge Foundry accounts, projects and deployments (missing ones are reported as created by <code>deploy</code> when <code>create: true</code>), regional quota for the deployments that would be created, and provider checks per family (<code>fireworks</code>, <code>baseten</code>, <code>external</code>), including the <code>Fireworks.EnableDeploy</code> / <code>Baseten.EnableDeploy</code> features when Fireworks or Baseten models on Foundry are configured.</p>
 <div class="tabs" id="sh3" data-tabs data-tab-group="shell" data-tabs-label="Shell">
   <div class="tablist"></div>
   <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh preflight</code></pre></div></div>
@@ -116,15 +116,17 @@
   <div class="tablist"></div>
   <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>cp config/umbra.config.example.yaml config/umbra.config.yaml
 # edit: production, apim, candidates, judge
+./umbra.sh pricing update      # official Azure prices of the Foundry models (optional)
 ./umbra.sh config validate</code></pre></div></div>
   <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>Copy-Item config/umbra.config.example.yaml config/umbra.config.yaml
 # edit: production, apim, candidates, judge
+./umbra.ps1 pricing update     # official Azure prices of the Foundry models (optional)
 ./umbra.ps1 config validate</code></pre></div></div>
 </div>
           <p>The minimum you must set:</p>
           <ul>
             <li><code>umbra.location</code>, <code>umbra.resource_group</code> — where UMBRA's own resources go.</li>
-            <li><code>production</code> — your Foundry account, resource group, deployment name, model name and <strong>pricing</strong>.</li>
+            <li><code>production</code> — your Foundry account, resource group, deployment name, model name and <strong>pricing</strong> (<code>./umbra.sh pricing update</code> fills in the official Azure prices of every Foundry model — production, Foundry candidates and judge).</li>
             <li><code>apim</code> — <code>mode: existing</code> with <code>name</code> / <code>resource_group</code>, or <code>mode: new</code> with <code>sku</code> and <code>publisher_email</code>.</li>
             <li><code>candidates</code> — at least one, each with <code>id</code>, <code>type</code> and <code>pricing</code>.</li>
             <li><code>judge</code> — a deployment that differs from the production model.</li>
@@ -266,7 +268,7 @@ client.chat.completions.create(model="gpt-4o-prod", messages=[{"role": "user", "
 
         <section aria-labelledby="cleanup">
           <h2 id="cleanup">9. Clean up</h2>
-          <p><code>destroy</code> removes everything UMBRA created — and only that. In <code>existing</code> mode your APIM, APIs and production deployment stay untouched; Foundry deployments created with <code>create: true</code> are removed.</p>
+          <p><code>destroy</code> removes everything UMBRA created — and only that. In <code>existing</code> mode your APIM, APIs and pre-existing Foundry resources stay untouched; Foundry resource groups, accounts, projects and deployments that <code>deploy</code> created are removed.</p>
 <div class="tabs" id="sh10" data-tabs data-tab-group="shell" data-tabs-label="Shell">
   <div class="tablist"></div>
   <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh destroy            # asks for confirmation

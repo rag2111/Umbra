@@ -1,7 +1,7 @@
 # UMBRA test configuration for the Terraform static check (and a "greenfield" plan):
 #   * apim.mode new (BasicV2) instead of an existing APIM
 #   * apim.shadow.mode apim-fanout (send-one-way-request per candidate, umbra-candidates API)
-#   * a Foundry candidate created by Terraform (create: true)
+#   * Foundry candidates whose missing resource group / account / project / deployment are created by Terraform
 #   * dispatcher.hosting containerapp_job, capture.results_store cosmos
 # Plan it with:
 #   terraform -chdir=infra/terraform plan -var "config_path=$(pwd)/infra/terraform/tests/umbra.config.new.yaml"
@@ -55,8 +55,23 @@ candidates:
     request_overrides: { temperature: 0.2 }
     pricing: { input_per_1m: 0.40, output_per_1m: 1.60 }
 
+  - id: fw-deepseek
+    type: fireworks-foundry
+    foundry_resource_group: rg-ai-candidates
+    foundry_account_name: umbra-test-cand
+    project_name: umbra-candidates
+    deployment_name: fw-deepseek-v3
+    model_name: FW-DeepSeek-V3
+    timeout_seconds: 90
+    pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }
+
+  - id: ft-mini
+    type: custom-foundry
+    deployment_name: gpt-4.1-mini-ft
+    pricing: { input_per_1m: 0.80, output_per_1m: 3.20 }
+
   - id: fw-llama
-    type: fireworks
+    type: external
     model: accounts/fireworks/models/llama-v3p3-70b-instruct
     base_url: https://api.fireworks.ai/inference/v1
     api_key_secret: fireworks-api-key
@@ -64,7 +79,7 @@ candidates:
     pricing: { input_per_1m: 0.90, output_per_1m: 0.90 }
 
   - id: bt-qwen
-    type: baseten
+    type: external
     enabled: false
     model: qwen-placeholder
     base_url: https://inference.baseten.co/v1
@@ -72,7 +87,7 @@ candidates:
     pricing: { input_per_1m: 0.20, output_per_1m: 0.80 }
 
   - id: vllm-onprem
-    type: selfhosted
+    type: external
     base_url: https://my-vllm.example.com/v1
     model: mistral-small
     auth: { header: Authorization, secret: selfhosted-key, prefix: "Bearer " }

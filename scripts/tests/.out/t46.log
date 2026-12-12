@@ -1,0 +1,11 @@
+
+== Foundry account umbra-foundry (rg-umbra-dev) ==
+INFO  foundry      exists                         umbra-foundry not found in rg-umbra-dev - ./umbra.sh deploy will create it (spaincentral, kind AIServices) with its projects and deployments
+FAIL  foundry      gpt-5.4 model                  model 'gpt-5.4' (format OpenAI) is not in the spaincentral catalog (az cognitiveservices model list -l spaincentral)
+PASS  foundry      gpt-4.1-mini catalog           gpt-4.1-mini 2025-04-14 (OpenAI) GlobalStandard capacity 50 (max 2000) available in spaincentral [GenerallyAvailable]
+WARN  foundry      gpt-4.1-mini data boundary     GlobalStandard may process data outside the EU Data Boundary - use DataZoneStandard or Standard to stay in the EU
+FAIL  foundry      gpt-4.1-nano-umbra capacity    requested capacity 900 exceeds the maximum 500 for GlobalStandard in spaincentral
+WARN  foundry      gpt-4.1-nano-umbra data boundary GlobalStandard may process data outside the EU Data Boundary - use DataZoneStandard or Standard to stay in the EU
+FAIL  foundry      judge-gpt55 model              model 'gpt-5.5' (format OpenAI) is not in the spaincentral catalog (az cognitiveservices model list -l spaincentral)
+
+Summary: 1 PASS, 2 WARN, 3 FAIL, 1 INFO

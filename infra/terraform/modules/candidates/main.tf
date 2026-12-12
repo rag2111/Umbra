@@ -1,5 +1,5 @@
 locals {
-  # Foundry (and Fireworks-on-Foundry) candidates use the OpenAI v1 API of the account; body.model = deployment name.
+  # Foundry candidates (every *-foundry type without base_url) use the OpenAI v1 API of the account; body.model = deployment name.
   backend_urls = {
     for id, c in var.candidates : id => (
       c.is_foundry ? "https://${var.foundry_accounts[c.account_name].subdomain}.openai.azure.com/openai/v1" : c.base_url
@@ -14,6 +14,10 @@ locals {
 
 resource "terraform_data" "rbac_ready" {
   input = var.rbac_ready
+}
+
+resource "terraform_data" "foundry_projects_ready" {
+  input = var.foundry_projects_ready
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -37,7 +41,8 @@ resource "azurerm_key_vault_secret" "placeholder" {
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Optional Foundry deployments (candidate create: true). Created INSIDE an existing account; the account is untouched.
+# Candidate deployments Terraform owns (missing when deploy checked them, candidate create: true). The account,
+# project and resource group are existing or created by the root foundry.tf.
 # ---------------------------------------------------------------------------------------------------------------------
 resource "azurerm_cognitive_deployment" "candidate" {
   for_each = local.deployments_to_create
@@ -55,6 +60,8 @@ resource "azurerm_cognitive_deployment" "candidate" {
     name     = each.value.sku
     capacity = each.value.capacity
   }
+
+  depends_on = [terraform_data.foundry_projects_ready]
 }
 
 # ---------------------------------------------------------------------------------------------------------------------

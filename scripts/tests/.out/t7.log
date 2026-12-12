@@ -1,0 +1,31 @@
+Usage: ./umbra.sh provider register --provider fireworks|baseten|external [--wait] [--timeout-minutes 40]
+                                    [--vault <name>] [--skip-key] [--config <file>] [--output table|json]
+
+Provider families: fireworks = fireworks-foundry + external candidates on api.fireworks.ai; baseten =
+baseten-foundry + external candidates on *.baseten.co; external = every other external candidate.
+  1. Azure side (fireworks / baseten): registers Microsoft.CognitiveServices and the subscription feature
+     Microsoft.CognitiveServices/Fireworks.EnableDeploy or Baseten.EnableDeploy (models on Foundry). With --wait
+     the feature state is polled every 30 s for up to 40 minutes, then the resource provider is re-registered so
+     the feature propagates (reference readiness-check behaviour). external: N/A.
+  2. Marketplace: az term accept for every candidate with marketplace: { publisher, offer, plan }.
+  3. API key (external endpoints of the family): read from FIREWORKS_API_KEY / BASETEN_API_KEY / EXTERNAL_API_KEY
+     or prompted securely (hidden input), written with az keyvault secret set --file <temp file, mode 600, deleted
+     afterwards> to every secret named by those candidates (api_key_secret / auth.secret, default <id>-api-key).
+     Never printed. *-foundry candidates use managed identities and need no key.
+Idempotent: registered features, accepted terms and unchanged secrets are left as they are.
+
+Flags
+  --provider <name>        fireworks | baseten | external (required)
+  --wait                   Poll the EnableDeploy feature registration until Registered (max --timeout-minutes)
+  --timeout-minutes <n>    Polling timeout (default 40)
+  --vault <name>           Key Vault (default: UMBRA_KEYVAULT_NAME, .umbra/outputs.json, vault tagged umbra)
+  --skip-key               Do not store an API key
+  --config <file>          Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>           table | json
+  --no-color               Disable colours
+  --help                   This help
+
+Example
+  ./umbra.sh provider register --provider fireworks
+
+Exit codes: 0 OK, 1 a step failed, 2 az missing or not signed in

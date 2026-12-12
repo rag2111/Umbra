@@ -14,8 +14,9 @@ group and every Foundry resource group (az role assignment list --include-inheri
   - deployment scope: Owner, or Contributor + User Access Administrator / Role Based Access Control Administrator
   - Key Vault: Key Vault Secrets Officer (or Owner, who can grant it) to store provider API keys
   - APIM: API Management Service Contributor (or Contributor / Owner) on the existing APIM resource group
-  - Foundry: Cognitive Services Contributor (deployments), rights to grant roles to managed identities, and
-    Cognitive Services OpenAI User / User for keyless test calls and the judge
+  - Foundry: Contributor (or Cognitive Services Contributor) to create missing accounts / projects / deployments
+    (create: true; a missing resource group is checked on the subscription), rights to grant roles to managed
+    identities, and Cognitive Services OpenAI User / User for keyless test calls and the judge
 and that the resource providers are registered (Microsoft.ApiManagement, CognitiveServices, EventHub, KeyVault,
 Storage, Web, App, OperationalInsights, Insights, DocumentDB when results_store is cosmos).
 
@@ -160,29 +161,41 @@ main() {
       for x in "${frgs[@]}"; do [[ "$x" == "$1" ]] && return 0; done
       [[ -n "$1" ]] && frgs+=("$1")
     }
-    if [[ "$(cfg_get production.type foundry)" == "foundry" ]]; then _add_frg "$(cfg_get production.foundry_resource_group)"; fi
+    foundry_targets_load
+    local k
+    for ((k = 0; k < ${#T_RG[@]}; k++)); do
+      _add_frg "${T_RG[k]}"
+      [[ "${T_CREATE[k]}" == true ]] && fcreate+=("${T_RG[k]}")
+    done
     n=$(cand_count)
     for ((i = 0; i < n; i++)); do
-      if cand_is_foundry "$i"; then
-        _add_frg "$(cand_rg "$i")"
-        [[ "$(cfg_bool "candidates.$i.create" false)" == true ]] && fcreate+=("$(cand_rg "$i")")
-      fi
+      cand_is_foundry "$i" && _add_frg "$(cand_rg "$i")"
     done
-    [[ "$(cfg_get judge.type)" == "foundry" ]] && _add_frg "$(cfg_get production.foundry_resource_group)"
+    [[ "$(cfg_get judge.type)" == "foundry" ]] && _add_frg "$(judge_rg)"
     for r in "${frgs[@]}"; do
       local fscope="$sub/resourceGroups/$r"
       if ! roles_at "$fscope"; then
-        warn permissions "foundry $r" "could not list role assignments on $fscope: $(az_err_summary)"
-        continue
+        if az_not_found && in_list "$r" "${fcreate[@]}"; then
+          # Missing resource group deploy will create: the roles that count are the subscription ones.
+          fscope=$sub
+          if ! roles_at "$fscope"; then
+            warn permissions "foundry $r" "could not list role assignments on $fscope: $(az_err_summary)"
+            continue
+          fi
+          info permissions "foundry $r" "resource group not found - deploy creates it; checking roles on the subscription"
+        else
+          warn permissions "foundry $r" "could not list role assignments on $fscope: $(az_err_summary)"
+          continue
+        fi
       fi
       add_row "$fscope" "Foundry" "$(roles_label)"
       found=0
       in_list "$r" "${fcreate[@]}" && found=1
       if (( found )); then
         if has_any Owner Contributor "Cognitive Services Contributor"; then
-          pass permissions "foundry $r" "$(roles_label) - can create the candidate deployments (create: true)"
+          pass permissions "foundry $r" "$(roles_label) - can create missing Foundry accounts, projects and deployments (create: true)"
         else
-          fail permissions "foundry $r" "$(roles_label) - create: true needs Cognitive Services Contributor (or Contributor)"
+          fail permissions "foundry $r" "$(roles_label) - create: true needs Contributor (or Cognitive Services Contributor when only deployments are missing)"
         fi
       elif (( ${#ROLES[@]} > 0 )); then
         pass permissions "foundry $r" "$(roles_label) - can read the Foundry accounts and deployments"

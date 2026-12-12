@@ -155,10 +155,12 @@ validate() {
 
   # production ----------------------------------------------------------------------------------------------
   if is_map production; then
-    allowed production type foundry_account_name foundry_resource_group project_name deployment_name model_name \
-      api_version base_url api_key_secret pricing dry_run
+    allowed production type foundry_account_name foundry_resource_group project_name location create deployment_name \
+      model_name model_format model_version sku capacity api_version base_url api_key_secret pricing dry_run
     req production.deployment_name production.model_name
     enum production.type foundry external
+    boolean production.create
+    numrange production.capacity 1 - int
     if [[ "$(cfg_get production.type foundry)" == "external" ]]; then
       req production.base_url
       pattern production.base_url '^https?://' "must start with http:// or https://"
@@ -199,7 +201,10 @@ validate() {
   fi
 
   # candidates ----------------------------------------------------------------------------------------------
-  local n i p id type hosting
+  local n i p id type k
+  local -A deps=()
+  [[ "$(cfg_get production.type foundry)" == "foundry" ]] &&
+    deps["$(cfg_get production.foundry_account_name)/$(cfg_get production.deployment_name)"]=production
   local -A seen=()
   if present candidates; then
     if ! is_list candidates; then
@@ -211,8 +216,8 @@ validate() {
         p="candidates.$i"
         if ! is_map "$p"; then vfail "$p" "must be a mapping"; continue; fi
         allowed "$p" id type enabled display_name model base_url api_key_secret auth foundry_account_name \
-          foundry_resource_group deployment_name model_name create model_format model_version sku capacity \
-          api_version hosting timeout_seconds retries max_concurrency min_max_tokens drop_params request_overrides \
+          foundry_resource_group project_name location deployment_name model_name create model_format model_version \
+          sku capacity api_version timeout_seconds retries max_concurrency min_max_tokens drop_params request_overrides \
           pricing dry_run marketplace account_id
         req "$p.id" "$p.type"
         id=$(cfg_get "$p.id"); type=$(cfg_get "$p.type")
@@ -221,13 +226,12 @@ validate() {
           if [[ -n "${seen[$id]+x}" ]]; then vfail "$p.id" "duplicate candidate id '$id'"; fi
           seen[$id]=1
         fi
-        enum "$p.type" foundry fireworks baseten selfhosted
+        enum "$p.type" "${CANDIDATE_TYPES[@]}"
         boolean "$p.enabled"; boolean "$p.create"
         pattern "$p.base_url" '^https?://' "must start with http:// or https://"
         enum "$p.sku" Standard GlobalStandard DataZoneStandard ProvisionedManaged GlobalProvisionedManaged \
           DataZoneProvisionedManaged GlobalBatch
         numrange "$p.capacity" 1 - int
-        enum "$p.hosting" direct foundry
         numrange "$p.timeout_seconds" 1 600
         numrange "$p.retries" 0 10 int
         numrange "$p.max_concurrency" 1 256 int
@@ -250,14 +254,35 @@ validate() {
             vfail "$p.marketplace" "must be a mapping { publisher, offer, plan }"
           fi
         fi
-        hosting=$(cfg_get "$p.hosting" direct)
         case "$type" in
-          foundry) req "$p.deployment_name" ;;
-          baseten|selfhosted) req "$p.base_url" "$p.model" ;;
-          fireworks) if [[ "$hosting" == "foundry" ]]; then req "$p.deployment_name"; else req "$p.model"; fi ;;
+          foundry|fireworks-foundry|baseten-foundry)
+            req "$p.deployment_name" "$p.model_name"
+            if [[ -z "$(cand_account "$i")" || -z "$(cand_rg "$i")" ]]; then
+              vfail "$p.foundry_account_name" "required (with foundry_resource_group) when production is not type foundry"
+            fi
+            for k in base_url model; do
+              present "$p.$k" && vwarn "$p.$k" "ignored for type $type (called through the Foundry deployment)"
+            done ;;
+          custom-foundry)
+            if present "$p.base_url"; then req "$p.model"
+            else
+              req "$p.deployment_name"
+              [[ -z "$(cand_account "$i")" ]] && vfail "$p.foundry_account_name" "required when production is not type foundry"
+            fi ;;
+          external) req "$p.base_url" "$p.model" ;;
         esac
-        if [[ "$(cfg_bool "$p.create" false)" == true ]] && ! cand_is_foundry "$i"; then
-          vwarn "$p.create" "create: true only applies to Foundry deployments (type foundry or fireworks hosting: foundry)"
+        if [[ "$type" == "custom-foundry" || "$type" == "external" ]]; then
+          if [[ "$(cfg_bool "$p.create" false)" == true ]]; then
+            vfail "$p.create" "create: true applies only to foundry / fireworks-foundry / baseten-foundry (type $type is never created)"
+          fi
+          for k in project_name location model_format model_version sku capacity; do
+            present "$p.$k" && vwarn "$p.$k" "ignored for type $type (never created)"
+          done
+        fi
+        if cand_enabled "$i" && cand_is_provisioned "$i" && [[ -n "$(cand_get "$i" deployment_name)" ]]; then
+          local dkey="$(cand_account "$i")/$(cand_get "$i" deployment_name)"
+          if [[ -n "${deps[$dkey]+x}" ]]; then vfail "$p.deployment_name" "deployment $dkey is already used by ${deps[$dkey]}"; fi
+          deps[$dkey]=$id
         fi
         placeholder "$p.model"; placeholder "$p.base_url"; placeholder "$p.deployment_name"
         pricing "$p"
@@ -268,10 +293,24 @@ validate() {
 
   # judge ---------------------------------------------------------------------------------------------------
   if is_map judge; then
-    allowed judge type foundry_account_name deployment_name model endpoint api_version api_key_env \
-      embeddings_deployment rubric temperature workers
+    allowed judge type foundry_account_name foundry_resource_group project_name location create deployment_name \
+      model_name model_format model_version sku capacity model endpoint api_version api_key_env \
+      embeddings_deployment rubric temperature workers pricing
+    present judge.pricing && pricing judge
     req judge.type
     enum judge.type foundry azure openai mock
+    boolean judge.create
+    numrange judge.capacity 1 - int
+    enum judge.sku Standard GlobalStandard DataZoneStandard ProvisionedManaged GlobalProvisionedManaged \
+      DataZoneProvisionedManaged GlobalBatch
+    if [[ "$(cfg_get judge.type)" == "foundry" ]]; then
+      [[ -z "$(judge_account)" || -z "$(judge_rg)" ]] &&
+        vfail judge.foundry_account_name "required (with foundry_resource_group) when production is not type foundry"
+    else
+      for k in foundry_resource_group project_name location create model_name model_format model_version sku capacity; do
+        present "judge.$k" && vwarn "judge.$k" "only used with judge.type foundry"
+      done
+    fi
     numrange judge.temperature 0 2
     numrange judge.workers 1 - int
     case "$(cfg_get judge.type)" in

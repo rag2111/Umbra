@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="UMBRA">
   <meta property="og:title" content="Security &amp; data · UMBRA">
   <meta property="og:description" content="UMBRA security and data handling: prompts sent to third-party providers, EU Data Boundary, PII redaction, Key Vault secrets, managed identity, network isolation with private endpoints and APIM internal mode, cost guardrails and why shadow traffic never affects users.">
-  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta property="og:image" content="assets/umbra-og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/umbra-mark.png">
@@ -65,7 +65,7 @@
           <div class="grid grid-3">
             <div class="card"><h3>No synchronous hop</h3><p>The production call goes through APIM exactly as before. Capture uses <code>log-to-eventhub</code> (asynchronous) in the outbound section, so the response is never delayed by shadow work.</p></div>
             <div class="card"><h3>Isolated failures</h3><p>Candidates are called by the dispatcher after the user is served. A slow, failing or rate-limited candidate only produces an error record. If the dispatcher stops, the backlog waits in Event Hubs until <code>retention_days</code>.</p></div>
-            <div class="card"><h3>Read-only on production</h3><p>The production deployment is looked up, never modified or recreated. In <code>existing</code> APIM mode only UMBRA objects are added; disabling is one switch: <code>apim.shadow.enabled: false</code>.</p></div>
+            <div class="card"><h3>Existing production stays unchanged</h3><p>An existing production (or judge, or candidate) resource group, Foundry account, project and deployment are reused without modification. Missing ones are created by Terraform exactly as configured (<code>create: true</code>) after the plan is confirmed, and only those are removed by <code>destroy</code>; <code>--plan-only</code> never creates anything and <code>create: false</code> makes <code>deploy</code> stop instead. In <code>existing</code> APIM mode only UMBRA objects are added; disabling is one switch: <code>apim.shadow.enabled: false</code>.</p></div>
           </div>
           <p>In <code>apim-fanout</code> mode, <code>send-one-way-request</code> is fire-and-forget as well, but it adds gateway load — size APIM accordingly.</p>
         </section>

@@ -42,7 +42,7 @@ def sim_models(cfg: dict) -> list[SimModel]:
             continue
         out.append(SimModel(str(c["id"]), "candidate",
                             str(c.get("model_name") or c.get("model") or c.get("deployment_name") or c["id"]),
-                            str(c.get("type") or "selfhosted"), _profile(c.get("dry_run"))))
+                            str(c.get("type") or "external"), _profile(c.get("dry_run"))))
     return out
 
 

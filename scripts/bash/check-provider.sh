@@ -1,25 +1,29 @@
 #!/usr/bin/env bash
-# umbra check provider - readiness of a non-Foundry provider: Azure resource provider / feature registration
-# (Fireworks on Foundry), Marketplace terms, API key in Key Vault, endpoint reachability and auth validity.
+# umbra check provider - readiness of a provider family: Azure resource provider / feature registration
+# (Fireworks / Baseten on Foundry), Marketplace terms, API key in Key Vault, endpoint reachability and auth validity.
 set -o pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 
 usage() {
   cat <<'EOF'
-Usage: ./umbra.sh check provider --provider fireworks|baseten|selfhosted [--vault <name>] [--config <file>] [--output table|json]
+Usage: ./umbra.sh check provider --provider fireworks|baseten|external [--vault <name>] [--config <file>] [--output table|json]
 
+Provider families: fireworks = fireworks-foundry candidates + external candidates on api.fireworks.ai;
+baseten = baseten-foundry candidates + external candidates on *.baseten.co; external = every other external candidate.
   fireworks   Microsoft.CognitiveServices registration, subscription feature Fireworks.EnableDeploy (needed for
-              Fireworks models on Foundry, hosting: foundry) and every feature containing "Fireworks"
+              fireworks-foundry candidates, or production / judge with model_format Fireworks) and every feature
+              containing "Fireworks"
+  baseten     same with the subscription feature Baseten.EnableDeploy (baseten-foundry, model_format Baseten)
   all         Marketplace terms (az term show) when a candidate has marketplace: { publisher, offer, plan },
               otherwise "N/A (no Marketplace offer configured)"; API key present in Key Vault (secret from
               api_key_secret / auth.secret; WARN when it still holds REPLACE_ME); endpoint reachability and auth:
               az rest --skip-authorization-header GET <base_url>/models (the key is read from Key Vault, sent
-              through a temporary 600 headers file and never printed)
+              through a temporary 600 headers file and never printed) - external endpoints only
 Key Vault resolution: --vault, env UMBRA_KEYVAULT_NAME, .umbra/outputs.json (Terraform), vault tagged umbra.
-Without a vault the key is taken from FIREWORKS_API_KEY / BASETEN_API_KEY / SELFHOSTED_API_KEY.
+Without a vault the key is taken from FIREWORKS_API_KEY / BASETEN_API_KEY / EXTERNAL_API_KEY.
 
 Flags
-  --provider <name>   fireworks | baseten | selfhosted (required)
+  --provider <name>   fireworks | baseten | external (required)
   --vault <name>      Key Vault holding the provider API keys
   --config <file>     Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
   --output <fmt>      table | json
@@ -41,7 +45,7 @@ main() {
       *) umbra_common_flag "$@" || die_usage "unknown argument: $1"; shift "$UMBRA_SHIFT" ;;
     esac
   done
-  case "$provider" in fireworks|baseten|selfhosted) ;; "") die_usage "--provider is required" ;; *) die_usage "unsupported provider '$provider' (fireworks | baseten | selfhosted)" ;; esac
+  case "$provider" in fireworks|baseten|external) ;; "") die_usage "--provider is required" ;; *) die_usage "unsupported provider '$provider' (fireworks | baseten | external)" ;; esac
   umbra_setup "check provider"
   cfg_load
   section "Provider $provider"
@@ -51,8 +55,8 @@ main() {
   local i n
   n=$(cand_count)
   for ((i = 0; i < n; i++)); do
-    [[ "$(cand_get "$i" type)" == "$provider" ]] || continue
-    if cand_is_foundry "$i"; then hosted+=("$i"); else direct+=("$i"); fi
+    [[ "$(cand_provider "$i")" == "$provider" ]] || continue
+    if cand_is_provisioned "$i"; then hosted+=("$i"); else direct+=("$i"); fi
   done
   if (( ${#direct[@]} + ${#hosted[@]} == 0 )); then
     info provider "candidates" "no $provider candidate in the configuration"
@@ -61,32 +65,35 @@ main() {
   fi
 
   # Azure resource provider / feature ---------------------------------------------------------------------------
-  if [[ "$provider" == "fireworks" ]]; then
-    local need=${#hosted[@]} st
+  if [[ "$provider" == "fireworks" || "$provider" == "baseten" ]]; then
+    local need=${#hosted[@]} st label feat k
+    label=$(provider_label "$provider"); feat=$(provider_feature "$provider")
+    foundry_targets_load  # production / judge deployed from a Fireworks / Baseten model also need the feature
+    for ((k = 0; k < ${#T_FMT[@]}; k++)); do [[ "$(lower "${T_FMT[k]}")" == "$provider" ]] && ((need++)); done
     if az_run provider show -n Microsoft.CognitiveServices --query registrationState -o tsv; then
       st=${AZ_OUT%$'\n'}
       if [[ "$st" == "Registered" ]]; then pass provider "azure provider" "Microsoft.CognitiveServices Registered"
-      elif (( need )); then fail provider "azure provider" "Microsoft.CognitiveServices $st - run: ./umbra.sh provider register --provider fireworks"
+      elif (( need )); then fail provider "azure provider" "Microsoft.CognitiveServices $st - run: ./umbra.sh provider register --provider $provider"
       else warn provider "azure provider" "Microsoft.CognitiveServices $st"; fi
     else
       warn provider "azure provider" "could not read Microsoft.CognitiveServices: $(az_err_summary)"
     fi
-    if az_run feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy --query properties.state -o tsv; then
+    if az_run feature show --namespace Microsoft.CognitiveServices --name "$feat" --query properties.state -o tsv; then
       st=${AZ_OUT%$'\n'}
     else
       st="NotRegistered"
     fi
     case "$st" in
-      Registered) pass provider "feature Fireworks.EnableDeploy" "Registered" ;;
+      Registered) pass provider "feature $feat" "Registered" ;;
       Registering|Pending)
-        if (( need )); then warn provider "feature Fireworks.EnableDeploy" "$st - run: ./umbra.sh provider register --provider fireworks --wait"
-        else info provider "feature Fireworks.EnableDeploy" "$st (only needed for Fireworks models on Foundry)"; fi ;;
+        if (( need )); then warn provider "feature $feat" "$st - run: ./umbra.sh provider register --provider $provider --wait"
+        else info provider "feature $feat" "$st (only needed for $provider-foundry candidates)"; fi ;;
       *)
-        if (( need )); then fail provider "feature Fireworks.EnableDeploy" "$st - required for Fireworks models on Foundry (hosting: foundry): ./umbra.sh provider register --provider fireworks --wait"
-        else info provider "feature Fireworks.EnableDeploy" "$st (only needed for Fireworks models on Foundry, hosting: foundry)"; fi ;;
+        if (( need )); then fail provider "feature $feat" "$st - required for $label models on Foundry ($provider-foundry): ./umbra.sh provider register --provider $provider --wait"
+        else info provider "feature $feat" "$st (only needed for $provider-foundry candidates)"; fi ;;
     esac
-    add_table "Fireworks features (Microsoft.CognitiveServices)" "Feature" "State"
-    if az_run feature list --namespace Microsoft.CognitiveServices --query "[?contains(name, 'Fireworks')].[name, properties.state]" -o tsv; then
+    add_table "$label features (Microsoft.CognitiveServices)" "Feature" "State"
+    if az_run feature list --namespace Microsoft.CognitiveServices --query "[?contains(name, '$label')].[name, properties.state]" -o tsv; then
       local line
       az_lines
       for line in "${AZ_LINES[@]}"; do [[ -z "$line" ]] && continue; split_tsv "$line"; add_row "${F[0]}" "${F[1]:-}"; done
@@ -112,7 +119,7 @@ main() {
 
   # Key Vault + endpoint ----------------------------------------------------------------------------------------------
   for i in "${hosted[@]}"; do
-    info provider "endpoint $(cand_get "$i" id)" "Fireworks on Foundry deployment $(cand_get "$i" deployment_name) - checked by: ./umbra.sh check foundry"
+    info provider "endpoint $(cand_get "$i" id)" "$(provider_label "$provider") on Foundry deployment $(cand_get "$i" deployment_name) - checked by: ./umbra.sh check foundry"
   done
   (( ${#direct[@]} == 0 )) && umbra_finish
 
@@ -136,7 +143,8 @@ main() {
       info provider "secret $id" "no authentication configured (auth: none)"
       header=none
     elif [[ -z "$secret" ]]; then
-      warn provider "secret $id" "no api_key_secret / auth.secret configured"
+      info provider "secret $id" "no authentication configured (auth: none)"
+      header=none
     elif (( have_vault )); then
       kv_secret_get "$UMBRA_VAULT" "$secret"; rc=$?
       case $rc in

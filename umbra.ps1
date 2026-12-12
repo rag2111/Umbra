@@ -38,6 +38,7 @@ Providers and candidates
   provider register              Register RPs / Fireworks.EnableDeploy, accept Marketplace terms, store API key
   provider models                List models available from a provider (+ Fireworks-on-Foundry catalog/quota)
   candidates list|add|remove|test  Manage candidates in the config, send a test chat completion
+  pricing update                 Write official Azure prices of the Foundry models (production, candidates, judge) into the config
 
 Lifecycle
   deploy                         terraform init / plan / apply (runs preflight first)
@@ -139,9 +140,9 @@ function Show-SubUsage {
 
 $all = @($args)
 $command = if ($all.Count -gt 0) { [string]$all[0] } else { 'help' }
-$rest = if ($all.Count -gt 1) { @($all[1..($all.Count - 1)]) } else { @() }
+$rest = @(if ($all.Count -gt 1) { $all[1..($all.Count - 1)] })
 $sub = if ($rest.Count -gt 0) { [string]$rest[0] } else { '' }
-$afterSub = if ($rest.Count -gt 1) { @($rest[1..($rest.Count - 1)]) } else { @() }
+$afterSub = @(if ($rest.Count -gt 1) { $rest[1..($rest.Count - 1)] })
 
 try {
     switch ($command.ToLowerInvariant()) {
@@ -165,6 +166,10 @@ try {
         'config' {
             if ($sub -eq 'validate') { Invoke-UmbraScript 'config-validate.ps1' $afterSub }
             Show-SubUsage 'config' 'validate'
+        }
+        'pricing' {
+            if ($sub -eq 'update') { Invoke-UmbraScript 'pricing-update.ps1' $afterSub @('update') }
+            Show-SubUsage 'pricing' 'update'
         }
         'policy' {
             if ($sub -eq 'render') { Invoke-UmbraScript 'policy-render.ps1' $afterSub }

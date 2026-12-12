@@ -1,0 +1,5 @@
+
+== Foundry account new-acct (rg-new) ==
+FAIL  foundry      exists                         new-acct not found in rg-new - create it, fix foundry_account_name / foundry_resource_group, or set create: true
+
+Summary: 0 PASS, 0 WARN, 1 FAIL, 0 INFO

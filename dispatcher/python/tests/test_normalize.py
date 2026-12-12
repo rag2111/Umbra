@@ -7,7 +7,7 @@ from umbra_dispatcher.normalize import DROP_PARAMS, build_candidate_body, neutra
 
 
 def _candidate(**extra):
-    raw = {"candidates": [{"id": "c1", "type": "fireworks", "model": "m-1", "base_url": "https://x/v1", **extra}]}
+    raw = {"candidates": [{"id": "c1", "type": "external", "model": "m-1", "base_url": "https://x/v1", **extra}]}
     return build_config(raw).candidates[0]
 
 

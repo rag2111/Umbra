@@ -12,6 +12,7 @@ param(
     [int]$Repeat = 1,
     [string]$Limit = '',
     [string]$Lang = '',
+    [string]$TokenLimitParam = '',
     [string]$Dataset = '',
     [Alias('c')][string]$Config = '',
     [Alias('o')][ValidateSet('table', 'json', 'records')][string]$Output = 'table',
@@ -24,11 +25,12 @@ Import-Module (Join-Path $PSScriptRoot 'lib/Common.psm1') -Force
 
 $usage = @'
 Usage: ./umbra.ps1 smoke [-Concurrency 4] [-Repeat 1] [-Limit <n>] [-Lang python|dotnet]
+                         [-TokenLimitParam max_tokens|max_completion_tokens]
                          [-Dataset <file.jsonl>] [-Config <file>] [-Output table|json]
 
 Loads .umbra/env (./umbra.ps1 env) and runs the emulator against $UMBRA_ENDPOINT (Terraform output umbra_api_base_url):
   python:  PYTHONPATH=emulator/python/src python -m umbra_emulator run --config <cfg> --endpoint <url> --dataset <file>
-           --api-key-env UMBRA_APIM_KEY --concurrency <n> --repeat <n> [--limit <n>]
+           --api-key-env UMBRA_APIM_KEY --concurrency <n> --repeat <n> --token-limit-param <p> [--limit <n>]
   dotnet:  dotnet run --project emulator/dotnet/src/Umbra.Emulator -- run <same arguments>
 The APIM subscription key (umbra-clients subscription) reaches the emulator through the environment variable
 UMBRA_APIM_KEY (--api-key-env UMBRA_APIM_KEY), never on the command line. Python is used when available, .NET otherwise (-Lang forces one).
@@ -38,6 +40,8 @@ Parameters (kebab-case forms such as --concurrency / --repeat / --limit / --lang
   -Repeat <n>        Replays of the dataset (default 1)
   -Limit <n>         Only the first <n> cases
   -Lang <lang>       python | dotnet
+  -TokenLimitParam <p>  max_tokens | max_completion_tokens (default max_completion_tokens for a foundry
+                     production, required by GPT-5 / o-series; max_tokens for external)
   -Dataset <file>    Dataset (default datasets/contoso-customer-support/cases.jsonl)
   -Config <file>     Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
   -Output <fmt>      table | json
@@ -50,9 +54,15 @@ if ($Help) { [Console]::Out.WriteLine($usage); exit 0 }
 if ($Limit -and -not (Test-UmbraInteger $Limit)) { Write-UmbraUsageError '--concurrency, --repeat and --limit must be integers'; exit 2 }
 $Lang = $Lang.ToLowerInvariant()
 if ($Lang -and $Lang -notin @('python', 'dotnet')) { Write-UmbraUsageError '--lang must be python or dotnet'; exit 2 }
+if ($TokenLimitParam -and $TokenLimitParam -cnotin @('max_tokens', 'max_completion_tokens')) { Write-UmbraUsageError '--token-limit-param must be max_tokens or max_completion_tokens'; exit 2 }
 
 Initialize-UmbraCommand -Command 'smoke' -Config $Config -Output $Output -NoColor:$NoColor
 if (-not (Import-UmbraConfig)) { exit (Complete-UmbraCommand) }
+# Azure OpenAI accepts max_completion_tokens for every current model (GPT-5 / o-series reject max_tokens); the
+# shadow fragment rewrites it to max_tokens for the candidates.
+if (-not $TokenLimitParam) {
+    $TokenLimitParam = if ((Get-UmbraConfigValue 'production.type' 'foundry') -eq 'foundry') { 'max_completion_tokens' } else { 'max_tokens' }
+}
 if (-not $Dataset) { $Dataset = Join-Path (Get-UmbraRoot) 'datasets/contoso-customer-support/cases.jsonl' }
 $Dataset = Resolve-UmbraPath -Path $Dataset
 Write-UmbraSection 'Smoke test through APIM'
@@ -77,7 +87,7 @@ if (-not $rt) {
 $apiPath = if ($env:UMBRA_API_PATH) { $env:UMBRA_API_PATH } else { Get-UmbraConfigValue 'apim.api_path' 'umbra/openai' }
 $endpoint = if ($env:UMBRA_ENDPOINT) { $env:UMBRA_ENDPOINT } else { "$($env:UMBRA_GATEWAY_URL.TrimEnd('/'))/$apiPath" }
 $cmd = [System.Collections.Generic.List[string]]::new([string[]](Get-UmbraComponentCommand -Component emulator -Runtime $rt))
-$cmd.AddRange([string[]]@('run', '--config', (Get-UmbraConfigPath), '--endpoint', $endpoint, '--dataset', $Dataset, '--api-key-env', 'UMBRA_APIM_KEY', '--concurrency', "$Concurrency", '--repeat', "$Repeat"))
+$cmd.AddRange([string[]]@('run', '--config', (Get-UmbraConfigPath), '--endpoint', $endpoint, '--dataset', $Dataset, '--api-key-env', 'UMBRA_APIM_KEY', '--concurrency', "$Concurrency", '--repeat', "$Repeat", '--token-limit-param', $TokenLimitParam))
 if ($Limit) { $cmd.AddRange([string[]]@('--limit', $Limit)) }
 Add-UmbraResult INFO smoke 'command' (Format-UmbraCommandLine $cmd.ToArray())
 if ((Invoke-UmbraTool $cmd.ToArray()) -eq 0) {

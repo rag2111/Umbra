@@ -1,0 +1,31 @@
+Usage: ./umbra.sh provider models --provider fireworks|baseten [--region <region>] [--account-id <id>]
+                                  [--filter <text>] [--vault <name>] [--config <file>] [--output table|json]
+
+  fireworks   Serverless models: GET https://api.fireworks.ai/inference/v1/models; with an account id
+              (--account-id, candidates[].account_id or FIREWORKS_ACCOUNT_ID) also
+              GET https://api.fireworks.ai/v1/accounts/<id>/models and /deployments.
+              Fireworks on Foundry (fireworks-foundry): az cognitiveservices model list -l <region> filtered on
+              format Fireworks / name FW-* (version, SKUs, capacity default/max, retirement) and the matching
+              quota lines of az cognitiveservices usage list.
+  baseten     Model APIs: GET https://inference.baseten.co/v1/models (Authorization: Bearer <key>) and
+              dedicated models: GET https://api.baseten.co/v1/models (Authorization: Api-Key <key>).
+              Baseten does not expose serving regions through its API: reported as N/A, models still listed.
+              Baseten on Foundry (baseten-foundry): region catalog filtered on format Baseten / name B10-* and quota.
+All calls use az rest --skip-authorization-header. The API key comes from FIREWORKS_API_KEY / BASETEN_API_KEY
+or from Key Vault (secret of the provider's first external candidate, default <provider>-api-key); never printed.
+
+Flags
+  --provider <name>         fireworks | baseten (required)
+  --region, --location <r>  Region (Foundry catalog/quota; default umbra.location)
+  --account-id <id>         Fireworks account id
+  --filter <text>           Only models containing <text>
+  --vault <name>            Key Vault holding the API key
+  --config <file>           Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>            table | json
+  --no-color                Disable colours
+  --help                    This help
+
+Example
+  ./umbra.sh provider models --provider baseten --region northeurope
+
+Exit codes: 0 OK, 1 a provider API call failed, 2 az missing / invalid usage

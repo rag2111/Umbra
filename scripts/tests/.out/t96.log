@@ -1,0 +1,23 @@
+
+== Official Foundry prices (/mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/price-ex.yaml) ==
+INFO  pricing      candidate ft-mini              type custom-foundry - no official Foundry price list, pricing left unchanged
+INFO  pricing      candidate fw-llama             type external - no official Foundry price list, pricing left unchanged
+INFO  pricing      candidate bt-qwen              type external - no official Foundry price list, pricing left unchanged
+INFO  pricing      candidate vllm-onprem          type external - no official Foundry price list, pricing left unchanged
+PASS  pricing      production                     gpt-4o 2024-11-20 (swedencentral, global): in 9.99 -> 2.50, out 10.00 -> 10.00, cached 1.25 -> 1.25
+WARN  pricing      candidate foundry-mini         no official global price for gpt-4.1-nano 2025-04-14 in swedencentral - left unchanged
+PASS  pricing      candidate fw-deepseek          FW-DeepSeek-V3 1 (swedencentral, global): in 0.90 -> 1.14, out 0.90 -> 4.56, no cached-input price published
+PASS  pricing      candidate bt-glm               B10-GLM-5.3 1 (swedencentral, global): in 0.60 -> 1.40, out 2.20 -> 4.40, cached unset -> 0.14
+PASS  pricing      judge                          gpt-4.1 2025-04-14 (swedencentral, global): in unset -> 2.00, out unset -> 8.00, cached unset -> 0.50
+PASS  pricing      config                         4 pricing block(s) updated in /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/price-ex.yaml
+
+Official prices per 1M tokens (USD)
+Model                    Used by                 Region         Type    Input  Cached input  Output  Result
+-----------------------  ----------------------  -------------  ------  -----  ------------  ------  ---------
+gpt-4o 2024-11-20        production              swedencentral  global  2.50   1.25          10.00   updated
+gpt-4.1-nano 2025-04-14  candidate foundry-mini  swedencentral  global  -      -             -       not found
+FW-DeepSeek-V3 1         candidate fw-deepseek   swedencentral  global  1.14   -             4.56    updated
+B10-GLM-5.3 1            candidate bt-glm        swedencentral  global  1.40   0.14          4.40    updated
+gpt-4.1 2025-04-14       judge                   swedencentral  global  2.00   0.50          8.00    updated
+
+Summary: 5 PASS, 1 WARN, 0 FAIL, 4 INFO

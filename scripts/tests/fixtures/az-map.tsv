@@ -1,8 +1,8 @@
 # Fake az lookup table: <bash glob over the joined arguments> | <fixture or =literal or !error> | <json shape>
 # First match wins. "[" and "]" are glob syntax, so JMESPath brackets are matched with "?".
 # --- identity / subscription ------------------------------------------------------------------------------------
-account show --query ?id, name, tenantId, user.name, user.type, state? -o tsv* | account-show | list
-ad signed-in-user show --query id -o tsv* | =aaaaaaaa-0000-0000-0000-000000000001 | scalar
+account show --query ?id, name, tenantId, user.name, user.type, state? -o * | account-show | list
+ad signed-in-user show --query id -o * | =aaaaaaaa-0000-0000-0000-000000000001 | scalar
 ad sp show * | =bbbbbbbb-0000-0000-0000-000000000002 | scalar
 role assignment list * | role-assignments | list
 provider list --query * | providers | rows
@@ -21,15 +21,30 @@ rest --method get --url https://management.azure.com/*/apim-contoso/loggers?api-
 rest --method get --url https://management.azure.com/*/apim-contoso/namedValues?api-version=* | = | list
 rest --method get --url https://management.azure.com/*/apim-contoso/policyFragments?api-version=* | = | list
 # --- Foundry -----------------------------------------------------------------------------------------------------------
+group exists -n rg-ai-prod * | =true | scalar
+group exists -n rg-umbra-dev * | =true | scalar
+group exists * | =false | scalar
+cognitiveservices account show -n my-foundry -g rg-ai-prod --query ?location, to_string(properties.allowProjectManagement)? * | =swedencentral\ntrue | list
+resource show -g rg-ai-prod --namespace Microsoft.CognitiveServices --parent accounts/my-foundry --resource-type projects -n my-project * | =/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ai-prod/providers/Microsoft.CognitiveServices/accounts/my-foundry/projects/my-project | scalar
+resource show * | !(ResourceNotFound) The Resource 'Microsoft.CognitiveServices/accounts/x/projects/y' under resource group was not found.
 cognitiveservices account show -n my-foundry -g rg-ai-prod --query location * | =swedencentral | scalar
 cognitiveservices account show -n my-foundry -g rg-ai-prod * | foundry-show | list
 cognitiveservices account show * | !(ResourceNotFound) The Resource 'Microsoft.CognitiveServices/accounts/x' was not found.
 cognitiveservices account deployment list -n my-foundry -g rg-ai-prod --query ??.name * | foundry-deployment-names | list
 cognitiveservices account deployment list -n my-foundry -g rg-ai-prod * | foundry-deployments | rows
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name gpt-4o-prod --query properties.model.version * | =2024-11-20 | scalar
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name gpt-4.1-mini --query properties.model.version * | =2025-04-14 | scalar
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name gpt-4.1 --query properties.model.version * | =2025-04-14 | scalar
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name gpt-4o-prod * | =Succeeded | scalar
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name gpt-4.1-mini * | =Succeeded | scalar
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name gpt-4.1 * | =Succeeded | scalar
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name missing-* | !(DeploymentNotFound) Deployment does not exist.
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name forbidden-production * | !(AuthorizationFailed) Caller cannot read deployments.
 cognitiveservices usage list -l * | usage | rows
 cognitiveservices model list -l * | models | rows
 # --- features / Marketplace ---------------------------------------------------------------------------------------------
 feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy * | =NotRegistered | scalar
+feature show --namespace Microsoft.CognitiveServices --name Baseten.EnableDeploy * | =NotRegistered | scalar
 feature list --namespace Microsoft.CognitiveServices * | features-fireworks | rows
 feature register * | =Registering | scalar
 term show * | =true | scalar
@@ -42,6 +57,7 @@ keyvault secret show --vault-name kv-umbra-test --name selfhosted-key * | =sh-te
 keyvault secret show * | !(SecretNotFound) A secret with (name/id) x was not found in this key vault.
 keyvault secret set * | =https://kv-umbra-test.vault.azure.net/secrets/x/1 | scalar
 # --- external providers (az rest --skip-authorization-header) ----------------------------------------------------------------
+rest --skip-authorization-header --method get --url https://prices.azure.com/api/retail/prices * | retail-prices | rows
 rest --skip-authorization-header --method get --url https://inference.baseten.co/v1/models * --query data??.id * | baseten-model-ids | list
 rest --skip-authorization-header --method get --url https://inference.baseten.co/v1/models * | baseten-models | rows
 rest --skip-authorization-header --method get --url https://api.baseten.co/v1/models * | baseten-dedicated | rows

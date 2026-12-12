@@ -1,0 +1,9 @@
+
+== Register provider fireworks ==
+PASS  provider     azure provider                 Microsoft.CognitiveServices already Registered
+INFO  provider     feature Fireworks.EnableDeploy registration requested (state Registering)
+WARN  provider     feature Fireworks.EnableDeploy state Registering - approval can take up to 40 minutes: rerun with --wait (the provider is re-registered afterwards)
+INFO  provider     marketplace                    N/A (no Marketplace offer configured)
+INFO  provider     api key                        no external Fireworks candidate - fireworks-foundry uses managed identities, no key needed
+
+Summary: 1 PASS, 1 WARN, 0 FAIL, 3 INFO

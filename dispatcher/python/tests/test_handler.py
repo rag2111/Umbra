@@ -68,13 +68,15 @@ class RecordShapeTests(unittest.TestCase):
     def test_process_event_mock_fan_out(self):
         d = Dispatcher(mock=True)
         out = asyncio.run(process_event(json.dumps(production_event()).encode(), self.cfg, d))
-        self.assertEqual([r["model_id"] for r in out], ["production", "foundry-mini", "fw-llama", "bt-qwen", "vllm-onprem"])
+        self.assertEqual([r["model_id"] for r in out], ["production", "foundry-mini", "fw-deepseek", "bt-glm", "ft-mini", "fw-llama", "bt-qwen", "vllm-onprem"])
         for r in out:
             self.assertValid(r)
         self.assertTrue(all(r["status"] == 200 for r in out))
-        # model sent to foundry = deployment name, to others = model
+        # model sent to Foundry types = deployment name, to external = model
         self.assertEqual(out[1]["model"], "gpt-4.1-mini")
-        self.assertEqual(out[2]["model"], "accounts/fireworks/models/llama-v3p3-70b-instruct")
+        self.assertEqual(out[2]["model"], "fw-deepseek-v3")
+        self.assertEqual(out[5]["model"], "accounts/fireworks/models/llama-v3p3-70b-instruct")
+        self.assertEqual([r["provider_type"] for r in out[1:6]], ["foundry", "fireworks-foundry", "baseten-foundry", "custom-foundry", "external"])
 
     def test_store_helpers(self):
         recs = [production_record(production_event())]

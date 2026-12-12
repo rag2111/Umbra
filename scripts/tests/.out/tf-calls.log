@@ -1,0 +1,6 @@
+terraform -chdir=/mnt/c/SourceCode/Umbra-kit/infra/terraform init -input=false
+terraform -chdir=/mnt/c/SourceCode/Umbra-kit/infra/terraform state list
+terraform -chdir=/mnt/c/SourceCode/Umbra-kit/infra/terraform init -input=false
+terraform -chdir=/mnt/c/SourceCode/Umbra-kit/infra/terraform state list
+terraform -chdir=/mnt/c/SourceCode/Umbra-kit/infra/terraform init -input=false
+terraform -chdir=/mnt/c/SourceCode/Umbra-kit/infra/terraform state list

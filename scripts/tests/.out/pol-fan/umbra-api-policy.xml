@@ -1,0 +1,33 @@
+<!--
+  UMBRA API policy (Terraform renders __PLACEHOLDERS__). Fronts the PRODUCTION deployment.
+  Production path is unchanged: auth with the APIM managed identity, forward to the production backend.
+  Shadowing is non-blocking: capture variables in inbound, log-to-eventhub in outbound.
+-->
+<policies>
+	<inbound>
+		<base />
+		<include-fragment fragment-id="umbra-shadow-capture" />
+		<set-header name="api-key" exists-action="delete" />
+		<authentication-managed-identity resource="https://cognitiveservices.azure.com" output-token-variable-name="umbraMsiToken" ignore-error="false" />
+		<set-header name="Authorization" exists-action="override">
+			<value>@("Bearer " + (string)context.Variables["umbraMsiToken"])</value>
+		</set-header>
+		<set-backend-service backend-id="umbra-production" />
+		<!-- latency timer: end of inbound (APIM allows a single policy in <backend>) -->
+		<set-variable name="umbraBackendStartTicks" value="@(DateTime.UtcNow.Ticks)" />
+	</inbound>
+	<backend>
+		<base />
+	</backend>
+	<outbound>
+		<base />
+		<include-fragment fragment-id="umbra-capture-log" />
+		<set-header name="x-umbra-correlation-id" exists-action="override">
+			<value>@(context.Variables.GetValueOrDefault<string>("umbraCorrelationId", context.RequestId.ToString()))</value>
+		</set-header>
+	</outbound>
+	<on-error>
+		<base />
+		<include-fragment fragment-id="umbra-capture-error" />
+	</on-error>
+</policies>

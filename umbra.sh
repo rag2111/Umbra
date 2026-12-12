@@ -27,6 +27,7 @@ Providers and candidates
   provider register              Register RPs / Fireworks.EnableDeploy, accept Marketplace terms, store API key
   provider models                List models available from a provider (+ Fireworks-on-Foundry catalog/quota)
   candidates list|add|remove|test  Manage candidates in the config, send a test chat completion
+  pricing update                 Write official Azure prices of the Foundry models (production, candidates, judge) into the config
 
 Lifecycle
   deploy                         terraform init / plan / apply (runs preflight first)
@@ -102,6 +103,12 @@ case "$cmd" in
     case "$sub" in
       validate) run config-validate.sh "$@" ;;
       *) sub_usage config "validate" ;;
+    esac ;;
+  pricing)
+    sub=${1:-}; [[ $# -gt 0 ]] && shift
+    case "$sub" in
+      update) run pricing-update.sh update "$@" ;;
+      *) sub_usage pricing "update" ;;
     esac ;;
   policy)
     sub=${1:-}; [[ $# -gt 0 ]] && shift

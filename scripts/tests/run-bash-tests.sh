@@ -19,7 +19,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 export UMBRA_STATE_DIR="$OUT/state" UMBRA_REPORTS_DIR="$OUT/reports" UMBRA_TODAY=2026-06-01 NO_COLOR=1
 export AZ_STUB_LOG="$OUT/az-calls.log"
-unset UMBRA_CONFIG UMBRA_KEYVAULT_NAME FIREWORKS_API_KEY BASETEN_API_KEY SELFHOSTED_API_KEY FIREWORKS_ACCOUNT_ID AZ_STUB_SCENARIO
+unset UMBRA_CONFIG UMBRA_KEYVAULT_NAME FIREWORKS_API_KEY BASETEN_API_KEY EXTERNAL_API_KEY FIREWORKS_ACCOUNT_ID AZ_STUB_SCENARIO TF_STUB_STATE
 
 ORIG_PATH=$PATH
 if "$FIX/bin/az" --stub-probe >/dev/null 2>&1 || [[ $? -eq 3 ]]; then
@@ -97,6 +97,7 @@ demo
 destroy
 config validate
 policy render
+pricing update
 EOF
 t "umbra help" 0 bash "$UMBRA" help
 has "umbra help lists commands" "provider register"
@@ -154,7 +155,7 @@ has "placeholder warning" "placeholder value '<baseten-model-id-or-slug>'"
 t "default config is valid" 0 bash "$UMBRA" config validate --config "$ROOT/config/umbra.config.yaml"
 cp "$ROOT/config/umbra.config.yaml" "$OUT/bad.yaml"
 sed -i.bak -e 's/sampling_percent: 100/sampling_percent: 150/' -e 's/mode: existing/mode: sideways/' \
-  -e 's/- id: bt-qwen/- id: fw-llama/' -e 's/sink: eventhub/sink: kafka/' -e 's/^  location: swedencentral/  locaton: swedencentral/' "$OUT/bad.yaml"
+  -e 's/- id: bt-qwen/- id: fw-llama/' -e 's/sink: eventhub/sink: kafka/' -e 's/^  location: \([a-z0-9]*\)/  locaton: \1/' "$OUT/bad.yaml"
 t "broken config is rejected" 1 bash "$UMBRA" config validate --config "$OUT/bad.yaml"
 has "range check" "apim.shadow.sampling_percent"
 has "enum check" "invalid value 'sideways'"
@@ -201,7 +202,7 @@ t "check foundry unknown account -> FAIL" 1 bash "$UMBRA" check foundry --name g
 t "check quota --region swedencentral" 0 bash "$UMBRA" check quota --region swedencentral --filter gpt-4.1
 has "quota table" "OpenAI.GlobalStandard.gpt-4.1-nano"
 has "catalog table" "GlobalStandard 50/500"
-for p in fireworks baseten selfhosted; do
+for p in fireworks baseten external; do
   t "check provider --provider $p" 0 bash "$UMBRA" check provider --provider $p
 done
 LOG="$OUT/t$((N - 2)).log"; has "fireworks placeholder key -> WARN" "holds a placeholder (REPLACE_ME)"
@@ -209,10 +210,10 @@ LOG="$OUT/t$((N - 1)).log"; hasre "baseten endpoint reachable" "^PASS +provider 
 hasnot "key never printed" "bt-test-key-123456"
 
 # ---------------------------------------------------------------------------------------------------------------
-echo "* quota with requested capacity (create: true)"
+echo "* quota with requested capacity (create: true, the default)"
 cp "$ROOT/config/umbra.config.yaml" "$OUT/quota.yaml"
 t "add create:true candidate" 0 bash "$UMBRA" candidates add --config "$OUT/quota.yaml" --id nano --type foundry \
-  --deployment gpt-4.1-nano-umbra --model-name gpt-4.1-nano --create --sku GlobalStandard --capacity 150 --input-price 0.1 --output-price 0.4
+  --deployment gpt-4.1-nano-umbra --model-name gpt-4.1-nano --sku GlobalStandard --capacity 150 --input-price 0.1 --output-price 0.4
 t "quota fits" 0 bash "$UMBRA" check quota --config "$OUT/quota.yaml" --region swedencentral --brief
 hasre "pool PASS" "^PASS +quota +pool OpenAI.GlobalStandard.gpt-4.1-nano +requested 150 <= free 200"
 t "foundry catalog check for create:true" 0 bash "$UMBRA" check foundry --config "$OUT/quota.yaml"
@@ -274,24 +275,32 @@ cp "$ROOT/config/umbra.config.example.yaml" "$OUT/cand.yaml"
 t "candidates list" 0 bash "$UMBRA" candidates list --config "$OUT/cand.yaml"
 has "list shows fw-llama" "fw-llama"
 has "list shows per-hour pricing" "3.20 USD/hour"
-t "candidates add" 0 bash "$UMBRA" candidates add --config "$OUT/cand.yaml" --id fw-qwen --type fireworks \
-  --model accounts/fireworks/models/qwen3-235b-a22b --input-price 0.22 --output-price 0.88
-t "candidates add duplicate -> exit 1" 1 bash "$UMBRA" candidates add --config "$OUT/cand.yaml" --id fw-qwen --type fireworks --model x
+t "candidates add" 0 bash "$UMBRA" candidates add --config "$OUT/cand.yaml" --id fw-qwen --type external \
+  --model accounts/fireworks/models/qwen3-235b-a22b --base-url https://api.fireworks.ai/inference/v1 --input-price 0.22 --output-price 0.88
+has "next step uses the provider family" "provider register --provider fireworks"
+t "candidates add duplicate -> exit 1" 1 bash "$UMBRA" candidates add --config "$OUT/cand.yaml" --id fw-qwen --type external --model x --base-url https://x/v1
+t "candidates add legacy type -> exit 2" 2 bash "$UMBRA" candidates add --config "$OUT/cand.yaml" --id old --type fireworks --model x
+t "candidates add --no-create on external -> exit 2" 2 bash "$UMBRA" candidates add --config "$OUT/cand.yaml" --id x2 --type external --model x --base-url https://x/v1 --no-create
+t "candidates add baseten-foundry" 0 bash "$UMBRA" candidates add --config "$OUT/cand.yaml" --id bt-new --type baseten-foundry \
+  --deployment bt-new --model-name B10-GLM-5.3 --account-rg rg-ai-new --account my-foundry-new --project p-new --no-create
+t "config valid after Foundry add" 0 bash "$UMBRA" config validate --config "$OUT/cand.yaml"
+if grep -q "    create: false" "$OUT/cand.yaml" && grep -q "    project_name: p-new" "$OUT/cand.yaml"; then ok "--no-create / --project written"; else bad "--no-create / --project written"; fi
+t "candidates remove Foundry add" 0 bash "$UMBRA" candidates remove --config "$OUT/cand.yaml" --id bt-new
 t "candidates list after add" 0 bash "$UMBRA" candidates list --config "$OUT/cand.yaml"
 has "new candidate listed" "accounts/fireworks/models/qwen3-235b-a22b"
 t "config still valid after add" 0 bash "$UMBRA" config validate --config "$OUT/cand.yaml"
 t "candidates remove" 0 bash "$UMBRA" candidates remove --config "$OUT/cand.yaml" --id fw-qwen
 if diff -q "$ROOT/config/umbra.config.example.yaml" "$OUT/cand.yaml" >/dev/null; then ok "add + remove round-trip is byte-identical (comments kept)"; else bad "add + remove round-trip" "$(diff "$ROOT/config/umbra.config.example.yaml" "$OUT/cand.yaml" | head -5)"; fi
 t "remove middle candidate with comments" 0 bash "$UMBRA" candidates remove --config "$OUT/cand.yaml" --id fw-llama
-if grep -q "Fireworks AI" "$OUT/cand.yaml"; then bad "attached comments removed"; else ok "attached comments removed"; fi
-if grep -q "Baseten — OpenAI-compatible" "$OUT/cand.yaml"; then ok "neighbour comments kept"; else bad "neighbour comments kept"; fi
+if grep -q "External OpenAI-compatible endpoints. Key in Key Vault" "$OUT/cand.yaml"; then bad "attached comments removed"; else ok "attached comments removed"; fi
+if grep -q "# Baseten Model APIs" "$OUT/cand.yaml"; then ok "neighbour comments kept"; else bad "neighbour comments kept"; fi
 t "config valid after remove" 0 bash "$UMBRA" config validate --config "$OUT/cand.yaml"
 t "remove unknown -> exit 1" 1 bash "$UMBRA" candidates remove --config "$OUT/cand.yaml" --id ghost
 t "candidates test foundry" 0 bash "$UMBRA" candidates test --id foundry-mini
 hasre "test PASS" "^PASS +candidates +test foundry-mini +HTTP 200"
 has "tokens and cost" "12 prompt + 14 completion tokens, cost 0.000027 USD"
 has "answer excerpt" 'Hello! I am ready to help with "UMBRA" tests.'
-t "candidates test selfhosted" 0 bash "$UMBRA" candidates test --id vllm-onprem --prompt "Say hi"
+t "candidates test external (auth map)" 0 bash "$UMBRA" candidates test --id vllm-onprem --prompt "Say hi"
 has "fixed cost" "fixed 3.20 USD/hour"
 t "candidates test without key -> exit 1" 1 bash "$UMBRA" candidates test --id fw-llama
 
@@ -363,7 +372,111 @@ else
   echo "  skip real demo: python3 or the emulator / evaluator packages are missing"
 fi
 t "smoke without .umbra/env -> exit 2" 2 env UMBRA_STATE_DIR="$OUT/empty-state" bash "$UMBRA" smoke
-t "deploy without terraform -> exit 2" 2 bash "$UMBRA" deploy --plan-only
+if env PATH="$ORIG_PATH" bash -c 'command -v terraform' >/dev/null 2>&1; then
+  echo "  skip terraform-missing test: a real terraform is installed on this machine"
+else
+  t "deploy without terraform -> exit 2" 2 bash "$UMBRA" deploy --plan-only
+fi
+
+# ---------------------------------------------------------------------------------------------------------------
+echo "* foundry provisioning (deploy with the terraform stub)"
+eval "terraform() { bash '$FIX/terraform/terraform' \"\$@\"; }"
+export -f terraform
+export TF_STUB_LOG="$OUT/tf-calls.log"
+PROV="$OUT/state/foundry-provision.tfvars.json"
+t "deploy --plan-only, everything exists" 0 bash "$UMBRA" deploy --skip-preflight --plan-only
+hasre "rg reused" "^PASS +provision +resource group rg-ai-prod +exists - reused"
+hasre "account reused" "^PASS +provision +account my-foundry +exists in rg-ai-prod"
+hasre "project reused" "^PASS +provision +project my-foundry/my-project +exists - reused"
+hasre "production reused" "^PASS +provision +deployment my-foundry/gpt-4o-prod +production: exists - reused unchanged"
+LOG=$PROV; has "nothing to create" '"deployments": [],'
+if grep -q -- "-var-file=$PROV" "$TF_STUB_LOG" && ! grep -q " apply " "$TF_STUB_LOG"; then ok "plan uses the var-file, no apply"; else bad "plan uses the var-file, no apply" "$(cat "$TF_STUB_LOG")"; fi
+
+cp "$ROOT/config/umbra.config.yaml" "$OUT/prov.yaml"
+sed -i.bak -e 's/deployment_name: gpt-4o-prod/deployment_name: missing-prod/' \
+  -e 's/^  deployment_name: gpt-4.1$/  deployment_name: missing-judge\n  model_name: gpt-4.1/' "$OUT/prov.yaml"
+bash "$UMBRA" candidates add --config "$OUT/prov.yaml" --id fw-ds --type fireworks-foundry --deployment fw-ds \
+  --model-name FW-DeepSeek-V3 --account-rg rg-new --account new-acct --project p1 --capacity 20 >/dev/null 2>&1
+: > "$TF_STUB_LOG"
+t "Fireworks.EnableDeploy not registered -> exit 1" 1 bash "$UMBRA" deploy --config "$OUT/prov.yaml" --skip-preflight --plan-only
+hasre "feature FAIL" "^FAIL +provision +feature Fireworks.EnableDeploy +NotRegistered - needed by candidate fw-ds \(new-acct/fw-ds\)"
+if grep -q " plan " "$TF_STUB_LOG"; then bad "no terraform plan without the feature"; else ok "no terraform plan without the feature"; fi
+export AZ_STUB_SCENARIO=registered
+t "deploy --plan-only, missing production + judge deployments + new candidate account" 0 bash "$UMBRA" deploy --config "$OUT/prov.yaml" --skip-preflight --plan-only
+hasre "feature PASS" "^PASS +provision +feature Fireworks.EnableDeploy +Registered"
+hasre "production deployment created" "^INFO +provision +deployment my-foundry/missing-prod +production: missing - Terraform will create gpt-4o 2024-11-20"
+hasre "judge deployment created" "^INFO +provision +deployment my-foundry/missing-judge +judge: missing - Terraform will create gpt-4.1 2025-04-14"
+hasre "missing rg created" "^INFO +provision +resource group rg-new +missing - Terraform will create it"
+hasre "missing account created" "^INFO +provision +account new-acct +missing - Terraform will create it in rg-new"
+hasre "missing project created" "^INFO +provision +project new-acct/p1 +missing - Terraform will create it"
+hasre "candidate deployment created" "^INFO +provision +deployment new-acct/fw-ds +candidate fw-ds: missing - Terraform will create FW-DeepSeek-V3 1 \(Fireworks\)"
+LOG=$PROV
+has "rg listed" '"resource_groups": ["rg-new"]'
+has "account listed" '"accounts": ["new-acct"]'
+has "project listed" '"projects": ["new-acct/p1"]'
+has "deployments listed" '"deployments": ["my-foundry/missing-prod", "new-acct/fw-ds", "my-foundry/missing-judge"]'
+has "versions resolved" '"model_versions": {"my-foundry/missing-prod": "2024-11-20", "new-acct/fw-ds": "1", "my-foundry/missing-judge": "2025-04-14"}'
+json_ok "provision file is JSON" "$PROV"
+if grep -q "deployment create" "$AZ_STUB_LOG"; then bad "never created with az"; else ok "never created with az"; fi
+t "quota for the deployments being created" 0 bash "$UMBRA" check quota --config "$OUT/prov.yaml" --region swedencentral --brief
+hasre "production quota" "^PASS +quota +pool OpenAI.GlobalStandard.gpt-4o +requested 1 <= free 300 .* for production"
+hasre "judge quota" "^PASS +quota +pool OpenAI.GlobalStandard.gpt-4.1 +requested 50 <= free 400 .* for judge"
+hasre "existing candidate not counted" "^INFO +quota +foundry-mini +deployment gpt-4.1-mini already exists"
+t "quota for a candidate account being created" 0 bash "$UMBRA" check quota --config "$OUT/prov.yaml" --region spaincentral --brief
+hasre "candidate quota" "^PASS +quota +pool Fireworks.GlobalStandard.FW-DeepSeek-V3 +requested 20 <= free 100 .* for fw-ds"
+
+sed -i.bak 's/    project_name: p1/    project_name: p1\n    create: false/' "$OUT/prov.yaml"
+: > "$TF_STUB_LOG"
+t "create: false on a missing account -> exit 1" 1 bash "$UMBRA" deploy --config "$OUT/prov.yaml" --skip-preflight --plan-only
+hasre "create false FAIL" "^FAIL +provision +account new-acct +not found in rg-new and create: false"
+if grep -q " plan " "$TF_STUB_LOG"; then bad "no terraform plan after a FAIL"; else ok "no terraform plan after a FAIL"; fi
+t "check foundry: missing account, create false -> exit 1" 1 bash "$UMBRA" check foundry --config "$OUT/prov.yaml" --name new-acct --rg rg-new
+sed -i.bak '/^    create: false$/d' "$OUT/prov.yaml"
+t "check foundry: missing account deploy will create" 0 bash "$UMBRA" check foundry --config "$OUT/prov.yaml" --name new-acct --rg rg-new
+hasre "account will be created" "^INFO +foundry +exists +new-acct not found in rg-new - ./umbra.sh deploy will create it"
+hasre "catalog checked" "^PASS +foundry +fw-ds catalog"
+t "check foundry: feature not registered -> exit 1" 1 env AZ_STUB_SCENARIO=none bash "$UMBRA" check foundry --config "$OUT/prov.yaml" --name new-acct --rg rg-new
+hasre "check foundry feature FAIL" "^FAIL +foundry +feature Fireworks.EnableDeploy"
+t "check provider: fireworks-foundry needs the feature" 1 env AZ_STUB_SCENARIO=none bash "$UMBRA" check provider --config "$OUT/prov.yaml" --provider fireworks
+hasre "check provider feature FAIL" "^FAIL +provider +feature Fireworks.EnableDeploy +NotRegistered - required for Fireworks models on Foundry"
+unset AZ_STUB_SCENARIO
+
+printf '%s\n' 'azurerm_cognitive_deployment.production[0]' 'module.core.azurerm_resource_group.this[0]' > "$OUT/tf-state.txt"
+t "deployment owned by the state stays managed" 0 env TF_STUB_STATE="$OUT/tf-state.txt" bash "$UMBRA" deploy --skip-preflight --plan-only
+hasre "kept" "^INFO +provision +deployment my-foundry/gpt-4o-prod +production: created by UMBRA \(Terraform state\) - kept"
+LOG=$PROV; has "owned deployment listed" '"deployments": ["my-foundry/gpt-4o-prod"]'
+t "terraform state list error -> exit 1" 1 env TF_STUB_STATE="$OUT/no-such-state.txt" bash "$UMBRA" deploy --skip-preflight --plan-only
+hasre "state error FAIL" "^FAIL +deploy +terraform state"
+unset -f terraform; unset TF_STUB_LOG
+
+# ---------------------------------------------------------------------------------------------------------------
+echo "* pricing update (Azure Retail Prices API stub)"
+cp "$ROOT/config/umbra.config.yaml" "$OUT/price.yaml"
+t "pricing update --dry-run" 0 bash "$UMBRA" pricing update --config "$OUT/price.yaml" --dry-run
+hasre "production already official" "^PASS +pricing +production +gpt-4o 2024-11-20 \(swedencentral, global\): already the official price"
+hasre "candidate would change" "^INFO +pricing +candidate foundry-mini +gpt-4.1-mini 2025-04-14 .*cached unset -> 0.10 \(dry run\)"
+hasre "external skipped" "^INFO +pricing +candidate fw-llama +type external"
+if cmp -s "$ROOT/config/umbra.config.yaml" "$OUT/price.yaml"; then ok "dry run leaves the file unchanged"; else bad "dry run leaves the file unchanged"; fi
+t "pricing update" 0 bash "$UMBRA" pricing update --config "$OUT/price.yaml"
+hasre "config updated" "^PASS +pricing +config +2 pricing block\(s\) updated"
+LOG="$OUT/price.yaml"
+has "cached price added (flow map)" "    pricing: { input_per_1m: 0.40, output_per_1m: 1.60, cached_input_per_1m: 0.10 }"
+has "judge pricing added" "  pricing: { input_per_1m: 2.00, output_per_1m: 8.00, cached_input_per_1m: 0.50 }"
+has "comments kept" "# illustrative — replace with your contracted price"
+t "config valid after pricing update" 0 bash "$UMBRA" config validate --config "$OUT/price.yaml"
+t "pricing update is idempotent" 0 bash "$UMBRA" pricing update --config "$OUT/price.yaml"
+hasre "nothing to update" "^INFO +pricing +config +nothing to update"
+cp "$ROOT/config/umbra.config.example.yaml" "$OUT/price-ex.yaml"
+sed -i.bak -e 's/^    input_per_1m: 2.50 /    input_per_1m: 9.99 /' -e 's/model_name: gpt-4.1-mini$/model_name: gpt-4.1-nano/' "$OUT/price-ex.yaml"
+t "pricing update (block pricing, Fireworks / Baseten on Foundry)" 0 bash "$UMBRA" pricing update --config "$OUT/price-ex.yaml"
+hasre "not found -> WARN" "^WARN +pricing +candidate foundry-mini +no official global price for gpt-4.1-nano"
+hasre "fireworks-foundry priced" "^PASS +pricing +candidate fw-deepseek +FW-DeepSeek-V3 1 \(swedencentral, global\): in 0.90 -> 1.14, out 0.90 -> 4.56, no cached-input price published"
+hasre "baseten-foundry priced (B10- prefix)" "^PASS +pricing +candidate bt-glm +B10-GLM-5.3 1 .*in 0.60 -> 1.40, out 2.20 -> 4.40, cached unset -> 0.14"
+hasre "custom-foundry skipped" "^INFO +pricing +candidate ft-mini +type custom-foundry"
+LOG="$OUT/price-ex.yaml"
+has "block value replaced, comment kept" "    input_per_1m: 2.50                # price per 1M input tokens"
+has "block cached kept" "    cached_input_per_1m: 1.25         # optional"
+t "config valid after block update" 0 bash "$UMBRA" config validate --config "$OUT/price-ex.yaml"
 
 # ---------------------------------------------------------------------------------------------------------------
 echo "* output hygiene"

@@ -135,7 +135,7 @@ class ShadowModeTests(unittest.TestCase):
     def test_eventhub_mode_writes_one_group_per_correlation(self):
         cfg, store = load_config(EXAMPLE_CONFIG), RecordingStore()
         asyncio.run(process_event(production_event(), cfg, Dispatcher(mock=True), store))
-        self.assertEqual(store.calls, [("corr-1", ["production", "foundry-mini", "fw-llama", "bt-qwen", "vllm-onprem"], False)])
+        self.assertEqual(store.calls, [("corr-1", ["production", "foundry-mini", "fw-deepseek", "bt-glm", "ft-mini", "fw-llama", "bt-qwen", "vllm-onprem"], False)])
 
     def test_per_record_blob_paths_do_not_collide(self):
         recs = [apim_candidate_event()]

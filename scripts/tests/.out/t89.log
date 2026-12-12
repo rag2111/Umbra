@@ -1,0 +1,15 @@
+
+== Provider fireworks ==
+INFO  provider     candidates                     0 direct, 1 on Foundry
+PASS  provider     azure provider                 Microsoft.CognitiveServices Registered
+FAIL  provider     feature Fireworks.EnableDeploy NotRegistered - required for Fireworks models on Foundry (fireworks-foundry): ./umbra.sh provider register --provider fireworks --wait
+INFO  provider     marketplace                    N/A (no Marketplace offer configured)
+INFO  provider     endpoint fw-ds                 Fireworks on Foundry deployment fw-ds - checked by: ./umbra.sh check foundry
+
+Fireworks features (Microsoft.CognitiveServices)
+Feature                  State
+-----------------------  -------------
+Fireworks.EnableDeploy   NotRegistered
+Fireworks.PreviewModels  NotRegistered
+
+Summary: 1 PASS, 0 WARN, 1 FAIL, 3 INFO

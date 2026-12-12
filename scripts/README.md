@@ -29,6 +29,7 @@ aliases or multi-line scalars). Keys are flattened identically in both parsers, 
 - [Commands](#commands) — [preflight](#preflight) · [check permissions](#check-permissions) · [check apim](#check-apim) ·
   [check foundry](#check-foundry) · [check quota](#check-quota) · [check provider](#check-provider) ·
   [provider register](#provider-register) · [provider models](#provider-models) · [candidates](#candidates) ·
+  [pricing update](#pricing-update) ·
   [deploy](#deploy) · [env](#env) · [smoke](#smoke) · [evaluate](#evaluate) · [demo](#demo) · [destroy](#destroy) ·
   [config validate](#config-validate) · [policy render](#policy-render) · version / help
 - [Configuration keys used by the scripts](#configuration-keys-used-by-the-scripts)
@@ -103,8 +104,12 @@ per usage pool vs summed requested capacity, EU Data Boundary warning, DataZone 
 ```
 
 Order: `config validate` → `check permissions` → `check apim` → `check foundry` (production account, every Foundry
-candidate account, judge account) → `check quota --brief` (`umbra.location` + the region of every Foundry account) →
-`check provider` (each non-Foundry provider type in the config). Each check runs as an isolated child process.
+candidate account, judge account) → `check quota --brief` (`umbra.location` + the region of every Foundry account,
+including the region of an account `deploy` will create: free quota for the production, candidate and judge
+deployments that will be created) → `check provider` (each provider family in the config: `fireworks` / `baseten`
+for `*-foundry` candidates, production / judge with `model_format` `Fireworks` / `Baseten` and external endpoints on
+their APIs — this is where `Fireworks.EnableDeploy` / `Baseten.EnableDeploy` are verified — and `external`). Each
+check runs as an isolated child process.
 Writes `reports/preflight-<yyyy-MM-dd-HHmmss>.json` with `{timestamp, config, subscription, verdict, checks:[{status,
 area, check, detail}], tables:[{title, header, rows}]}` (plus `command`, `status`, `exit_code`, `summary`).
 
@@ -143,7 +148,7 @@ from `az role assignment list --assignee <oid> --scope <scope> --include-inherit
 | UMBRA resource group (the subscription when `umbra.resource_group.create: true`) | Owner, or Contributor + User Access Administrator / Role Based Access Control Administrator (Terraform creates managed-identity role assignments) |
 | same scope | Key Vault Secrets Officer (or Owner who can grant it) — WARN only |
 | APIM resource group | `existing`: API Management Service Contributor (or Contributor / Owner); `new`: Contributor / Owner |
-| each Foundry resource group | read access (Cognitive Services Contributor / Contributor when a candidate has `create: true`), rights to grant Cognitive Services User to the APIM / dispatcher identities, Cognitive Services OpenAI User / User for `candidates test` and the keyless judge (WARN) |
+| each Foundry resource group (the subscription when the group does not exist yet) | read access (Contributor / Cognitive Services Contributor when production, a candidate or the judge has `create: true`, the default), rights to grant Cognitive Services User to the APIM / dispatcher identities, Cognitive Services OpenAI User / User for `candidates test` and the keyless judge (WARN) |
 
 Resource providers (`az provider list`): Microsoft.ApiManagement, CognitiveServices, EventHub, KeyVault, Storage,
 OperationalInsights, Insights, Microsoft.Web (dispatcher `function`) or Microsoft.App (`containerapp_job`),
@@ -173,9 +178,15 @@ already exist (APIs, backends, logger, named values, policy fragments) for idemp
 
 Exists, region, kind (AIServices / OpenAI), endpoint, local auth disabled, public network access, and every
 deployment (`az cognitiveservices account deployment list`: model name / version / format, SKU type, capacity shown as
-TPM ×1000 or PTU, RAI policy). Verifies that the production deployment, the Foundry candidates (and Fireworks-on-Foundry
-candidates) and the judge configured on this account exist; candidates with `create: true` are validated against the
-region catalog instead (format, version, SKU, retirement, capacity ≤ max, EU Data Boundary, DataZone).
+TPM ×1000 or PTU, RAI policy). Verifies the production deployment, the `foundry` / `fireworks-foundry` /
+`baseten-foundry` / `custom-foundry` candidates, the judge and their projects on this account. With
+`create: true` (the default) a missing account, project or deployment of production or of a `foundry` /
+`fireworks-foundry` / `baseten-foundry` candidate or of the judge is INFO ("`deploy` will create it"); for missing
+`Fireworks` / `Baseten` models the feature `Fireworks.EnableDeploy` / `Baseten.EnableDeploy` must be Registered (FAIL
+otherwise), and missing deployments are
+validated against the region catalog (format, version, SKU, retirement, capacity ≤ max, EU Data Boundary, DataZone).
+`custom-foundry` deployments, the judge `embeddings_deployment` and anything with `create: false` must exist (FAIL).
+The check is read-only.
 
 ```text
 == Foundry account my-foundry (rg-ai-prod) ==
@@ -207,7 +218,8 @@ Summary: 7 PASS, 0 WARN, 0 FAIL, 2 INFO
 
 `az cognitiveservices usage list -l <region>` (usage name, current value, limit, unit) and
 `az cognitiveservices model list -l <region>` (name, version, format, lifecycle, SKU capacity default/max, retirement).
-For every Foundry-hosted candidate with `create: true` on an account in that region, the requested capacity is summed
+For every missing deployment `deploy` would create (production, `foundry` / `fireworks-foundry` / `baseten-foundry`
+candidates and the judge, with `create: true`) on an account in that region (existing, or created in its `location`), the capacity is summed
 per usage pool (the SKU's `usageName`, e.g. `OpenAI.GlobalStandard.gpt-4.1-mini`) and compared with
 `limit - current` (FAIL with the quota-increase link when it does not fit). Deployments that already exist are not
 counted twice. `--brief` (used by preflight) prints only the requested pools.
@@ -219,34 +231,39 @@ PASS  quota        pool OpenAI.GlobalStandard.gpt-4.1-nano requested 150 <= free
 ### check provider
 
 ```text
-./umbra.sh check provider --provider fireworks|baseten|selfhosted [--vault <name>]
+./umbra.sh check provider --provider fireworks|baseten|external [--vault <name>]
 ```
 
-- **fireworks** — `az provider show -n Microsoft.CognitiveServices`, `az feature show --namespace
-  Microsoft.CognitiveServices --name Fireworks.EnableDeploy` (FAIL when a candidate uses `hosting: foundry`, INFO
-  otherwise) and a table of every feature containing "Fireworks".
+Provider families: **fireworks** = `fireworks-foundry` candidates + `external` candidates on `api.fireworks.ai`;
+**baseten** = `baseten-foundry` + `external` on `*.baseten.co`; **external** = every other `external` candidate.
+
+- **fireworks / baseten** — `az provider show -n Microsoft.CognitiveServices`, `az feature show --namespace
+  Microsoft.CognitiveServices --name Fireworks.EnableDeploy` / `Baseten.EnableDeploy` (FAIL when a `fireworks-foundry`
+  / `baseten-foundry` candidate, or production / judge with `model_format` `Fireworks` / `Baseten`, needs it; INFO
+  otherwise) and a table of every feature containing "Fireworks" / "Baseten".
 - **all** — Marketplace terms (`az term show`) when a candidate has `marketplace: { publisher, offer, plan }`,
-  otherwise `N/A (no Marketplace offer configured)`; the API key in Key Vault (secret `api_key_secret` / `auth.secret`,
-  WARN when it still holds `REPLACE_ME`); endpoint reachability and authentication:
+  otherwise `N/A (no Marketplace offer configured)`; for `external` endpoints the API key in Key Vault (secret
+  `auth.secret` / `api_key_secret`, default `<id>-api-key`; WARN when it still holds `REPLACE_ME`) and endpoint
+  reachability and authentication:
   `az rest --skip-authorization-header --method get --url <base_url>/models --headers @<600 file>` (key never on a
-  command line, never printed). Defaults: Fireworks `https://api.fireworks.ai/inference/v1`, Baseten
-  `https://inference.baseten.co/v1`.
+  command line, never printed).
 - **Key Vault resolution**: `--vault`, env `UMBRA_KEYVAULT_NAME`, `.umbra/outputs.json` (`key_vault_name`), a vault
   tagged `umbra` / `project: umbra`. Without a vault the key is read from `FIREWORKS_API_KEY` / `BASETEN_API_KEY` /
-  `SELFHOSTED_API_KEY`.
+  `EXTERNAL_API_KEY`.
 
 ### provider register
 
 ```text
 ./umbra.sh provider register --provider fireworks
-./umbra.sh provider register --provider fireworks|baseten|selfhosted [--wait] [--timeout-minutes 40] [--vault <name>] [--skip-key]
+./umbra.sh provider register --provider fireworks|baseten|external [--wait] [--timeout-minutes 40] [--vault <name>] [--skip-key]
 ```
 
-1. **fireworks**: registers Microsoft.CognitiveServices and the subscription feature `Fireworks.EnableDeploy`. With
-   `--wait` the state is polled every 30 s (env `UMBRA_POLL_SECONDS`) for up to 40 minutes, then the provider is
-   re-registered so the feature propagates (reference behaviour). Baseten / self-hosted: N/A.
+1. **fireworks / baseten**: registers Microsoft.CognitiveServices and the subscription feature `Fireworks.EnableDeploy`
+   / `Baseten.EnableDeploy` (models on Foundry). With `--wait` the state is polled every 30 s (env `UMBRA_POLL_SECONDS`)
+   for up to 40 minutes, then the provider is re-registered so the feature propagates (reference behaviour). external: N/A.
 2. `az term accept` for every candidate with a `marketplace` block (skipped when already accepted).
-3. Reads the key from `FIREWORKS_API_KEY` / `BASETEN_API_KEY` / `SELFHOSTED_API_KEY` or prompts for it with hidden
+3. For the family's `external` candidates (`*-foundry` candidates use managed identities and need no key), reads the
+   key from `FIREWORKS_API_KEY` / `BASETEN_API_KEY` / `EXTERNAL_API_KEY` or prompts for it with hidden
    input (`read -s` / `Read-Host -AsSecureString`), then `az keyvault secret set --file <temp file>` (mode 600 under
    `.umbra/tmp`, deleted right after) for every secret name used by the provider's candidates. Unchanged secrets are
    left alone.
@@ -275,7 +292,8 @@ PASS  provider     secret fireworks-api-key       stored in kv-umbra-dev (masked
   filtered on format `Fireworks` / name `FW-*` (version, SKUs, capacity default/max, retirement) and the matching quota
   lines.
 - **Baseten**: Model APIs (`GET https://inference.baseten.co/v1/models`, `Authorization: Bearer`) and dedicated models
-  (`GET https://api.baseten.co/v1/models`, `Authorization: Api-Key`).
+  (`GET https://api.baseten.co/v1/models`, `Authorization: Api-Key`); Baseten on Foundry: the region catalog filtered
+  on format `Baseten` / name `B10-*` and the matching quota lines.
 - Region, rate limits and quota that a provider API does not expose are printed as
   `N/A (not exposed by provider)` — never invented.
 
@@ -299,9 +317,9 @@ Qwen/Qwen3-235B-A22B                           baseten  N/A
 
 ```text
 ./umbra.sh candidates list
-./umbra.sh candidates add --id <id> --type foundry|fireworks|baseten|selfhosted [--model --base-url --deployment
-       --account --account-rg --api-key-secret --input-price --output-price --per-hour --hosting direct|foundry
-       --create --model-name --model-version --model-format --sku --capacity --disabled]
+./umbra.sh candidates add --id <id> --type foundry|fireworks-foundry|baseten-foundry|custom-foundry|external
+       [--model --base-url --deployment --account --account-rg --project --location --api-key-secret --input-price
+       --output-price --per-hour --no-create --model-name --model-version --model-format --sku --capacity --disabled]
 ./umbra.sh candidates remove --id <id>
 ./umbra.sh candidates test --id <id> [--prompt "..."] [--max-tokens 64] [--vault <name>]
 ```
@@ -309,7 +327,11 @@ Qwen/Qwen3-235B-A22B                           baseten  N/A
 - `list` — ID, type, model / deployment, enabled, pricing.
 - `add` — appends a candidate block at the end of the `candidates:` list by editing the text (every comment is kept;
   the indentation of the existing items is reused); fails when the id exists. Example:
-  `./umbra.sh candidates add --id fw-qwen --type fireworks --model accounts/fireworks/models/qwen3-235b-a22b --input-price 0.22 --output-price 0.88`
+  `./umbra.sh candidates add --id fw-qwen --type external --model accounts/fireworks/models/qwen3-235b-a22b --base-url https://api.fireworks.ai/inference/v1 --input-price 0.22 --output-price 0.88`
+  or `./umbra.sh candidates add --id fw-ds --type fireworks-foundry --deployment fw-ds --model-name FW-DeepSeek-V3 --account-rg rg-ai-cand --account my-foundry-cand --project umbra`.
+  `--deployment` is required for the Foundry types (`custom-foundry`: or `--base-url` + `--model`); `--model` and
+  `--base-url` for `external`. `--no-create`, `--project`, `--location`, `--model-*`, `--sku`, `--capacity` apply to
+  `foundry` / `fireworks-foundry` / `baseten-foundry` only.
 - `remove` — removes the block and the comment lines attached to it; refuses to remove the last candidate.
   `add` followed by `remove` restores the file byte for byte.
 - `test` — one chat completion. Foundry candidates: `az rest --method post --resource https://cognitiveservices.azure.com
@@ -321,17 +343,82 @@ Qwen/Qwen3-235B-A22B                           baseten  N/A
 PASS  candidates   test foundry-mini              HTTP 200 in 412 ms, 12 prompt + 14 completion tokens, cost 0.000027 USD, finish_reason stop
 ```
 
+### pricing update
+
+```text
+./umbra.sh pricing update [--dry-run]
+./umbra.ps1 pricing update [-DryRun]
+```
+
+Writes the **official Azure pay-as-you-go prices** of the Foundry models into the configuration file:
+`input_per_1m`, `output_per_1m` and `cached_input_per_1m` of `production.pricing` (type `foundry`), of every
+`foundry` / `fireworks-foundry` / `baseten-foundry` candidate and of `judge.pricing` (type `foundry`; added when
+missing — informational, the judge cost is not part of candidate savings). Comments, layout (flow `{ ... }` or block
+mapping), `currency` and the other keys are kept; `--dry-run` only shows the official vs configured prices.
+
+- **Source:** the Azure Retail Prices API, `az rest --skip-authorization-header --method get --url
+  https://prices.azure.com/api/retail/prices --uri-parameters "$filter=serviceName eq 'Foundry Models' and
+  armRegionName eq '<region>' and type eq 'Consumption'" currencyCode=<production.pricing.currency, default USD>`
+  (pages of 1000, `$skip`). No sign-in is needed for the price list itself.
+- **Region:** the location of the Foundry account (`az cognitiveservices account show`), or the `location` deploy
+  would create it in.
+- **Matching:** the meter name is normalised (token kind *input* / *cached input* / *output*; deployment type *global*
+  / *data zone* / *regional* from the `sku`: `GlobalStandard` / `DataZoneStandard` / `Standard`; batch, fine-tuning,
+  audio, realtime and hosting meters ignored) and compared with the catalog `model_name` — with the version tag
+  (`2024-11-20` → `1120`) from `model_version`, the existing deployment or the catalog default, and without the
+  `B10-` / `Mistral-` prefix or the `-Instruct` suffix. Meters without a deployment type count as global. Per-1K
+  prices are converted to per 1M.
+- **Left unchanged:** `custom-foundry` and `external` candidates, `type: external` production, pricing with
+  `per_hour`, SKUs without a token price (provisioned, batch) — INFO; a model not found in the price list — WARN
+  (set the price by hand); a missing cached-input price keeps `cached_input_per_1m` as it is.
+- After writing, the file is read back and every new value verified (FAIL otherwise). Run `config validate` and
+  re-run `evaluate` to refresh the cost metrics.
+
+```text
+== Official Foundry prices (config/umbra.config.yaml) ==
+INFO  pricing      candidate fw-llama             type external - no official Foundry price list, pricing left unchanged
+PASS  pricing      production                     gpt-4o 2024-11-20 (swedencentral, global): already the official price (in 2.50, out 10.00, cached 1.25)
+PASS  pricing      candidate foundry-mini         gpt-4.1-mini 2025-04-14 (swedencentral, global): in 0.40 -> 0.40, out 1.60 -> 1.60, cached unset -> 0.10
+PASS  pricing      judge                          gpt-4.1 2025-04-14 (swedencentral, global): in unset -> 2.00, out unset -> 8.00, cached unset -> 0.50
+PASS  pricing      config                         2 pricing block(s) updated in config/umbra.config.yaml
+```
+
 ### deploy
 
 ```text
 ./umbra.sh deploy [--plan-only] [--auto-approve] [--skip-preflight] [--dispatcher-package <zip>]
 ```
 
-`preflight` (stops on NOT READY) → `terraform -chdir=infra/terraform init -input=false` →
+`preflight` (stops on NOT READY) → `terraform -chdir=infra/terraform init -input=false` → Foundry check (below) →
 `plan -input=false -detailed-exitcode -var config_path=<absolute config path> -var subscription_id=<active az subscription>
-[-var dispatcher_package_path=<zip>] -out tfplan` (the root variables of `infra/terraform/variables.tf`) → confirmation (or
-`--auto-approve`; required without a terminal) → `apply tfplan` → `terraform output -json > .umbra/outputs.json`
-(mode 600) → `umbra env`. Terraform is the only non-`az` tool used.
+-var-file=.umbra/foundry-provision.tfvars.json [-var dispatcher_package_path=<zip>] -out tfplan` (the root variables of
+`infra/terraform/variables.tf`) → confirmation (or `--auto-approve`; required without a terminal) → `apply tfplan` →
+`terraform output -json > .umbra/outputs.json` (mode 600) → `umbra env`. Terraform is the only non-`az` tool used.
+
+**Foundry check** (always, even with `--skip-preflight`; section "Foundry resources", area `provision`): for production
+(type `foundry`), every enabled `foundry` / `fireworks-foundry` / `baseten-foundry` candidate and the judge (type
+`foundry`), the resource group (`az group exists`), the account (`az cognitiveservices account show`), the project
+(`az resource show`, when `project_name` is set) and the deployment (`az cognitiveservices account deployment show`).
+For candidates and the judge, `foundry_resource_group`, `foundry_account_name`, `project_name` and `location` default
+to the production values; a judge that uses the same deployment as production or a candidate shares it.
+
+- exists in Azure → PASS, reused unchanged (Terraform reads it; `destroy` never removes it);
+- already in the Terraform state (`terraform state list`) → INFO "created by UMBRA - kept" (Terraform keeps owning it);
+- missing with `create: true` (default) → INFO "Terraform will create it"; a missing deployment is first validated
+  against the region catalog and its version pinned (`model_versions`); a `Fireworks` / `Baseten` model also needs
+  `Fireworks.EnableDeploy` / `Baseten.EnableDeploy` Registered (FAIL otherwise: `./umbra.sh provider register
+  --provider fireworks|baseten --wait`). Free quota is checked by `preflight` (`check quota`);
+- missing with `create: false` → FAIL, and `deploy` stops before `terraform plan`.
+
+The result is written to `.umbra/foundry-provision.tfvars.json` (`resource_groups`, `accounts`, `projects`,
+`deployments`, `model_versions`). Terraform creates what is listed - accounts are kind `AIServices` with the account
+name as custom subdomain and project management enabled - and everything it creates is removed by `destroy`. A
+`terraform state list` error other than "No state file was found" stops the deploy (otherwise Terraform could plan to
+delete resources it owns). `--plan-only` never creates anything. Creation-only settings: `model_format` (default
+`OpenAI`; candidates `Fireworks` / `Baseten` by type), `model_version` (catalog default version, or latest when none is
+marked default), `sku` (default `GlobalStandard`) and `capacity` (production `1`, candidates and judge `50`;
+thousands of TPM or PTU). The judge's catalog model is `model_name`, else `model`, else `deployment_name`. Existing
+deployments ignore these settings and are never modified.
 
 ### env
 
@@ -366,14 +453,17 @@ Load it with `source .umbra/env` (Bash) or `. ./.umbra/env.ps1` (PowerShell).
 
 ```text
 ./umbra.sh smoke [--concurrency 4] [--repeat 1] [--limit <n>] [--lang python|dotnet] [--dataset <file.jsonl>]
+                 [--token-limit-param max_tokens|max_completion_tokens]
 ```
 
 Loads `.umbra/env` and runs the emulator against `$UMBRA_ENDPOINT` (`umbra_api_base_url`):
 `PYTHONPATH=emulator/python/src python -m umbra_emulator run --config <cfg> --endpoint <url> --dataset <file>
---api-key-env UMBRA_APIM_KEY --concurrency <n> --repeat <n> [--limit <n>]`, or
+--api-key-env UMBRA_APIM_KEY --concurrency <n> --repeat <n> --token-limit-param <p> [--limit <n>]`, or
 `dotnet run --project emulator/dotnet/src/Umbra.Emulator -- run ...` when Python is not available (`--lang` forces
 one). The APIM key (umbra-clients subscription) reaches the emulator through the environment variable named by
-`--api-key-env`, never the command line.
+`--api-key-env`, never the command line. `--token-limit-param` defaults to `max_completion_tokens` when
+`production.type` is `foundry` (GPT-5 / o-series reject `max_tokens`; the shadow fragment rewrites it to `max_tokens`
+for the candidates) and to `max_tokens` for `external`.
 
 ### evaluate
 
@@ -417,8 +507,10 @@ extrapolate). Without `--dry-run`: `smoke` then `evaluate` (reference `run-demo.
 
 Lists what will be destroyed (`terraform state list`, data sources excluded), asks you to type the environment name
 (unless `--yes`), runs `terraform destroy -var config_path=...`, and with `--purge` purges the soft-deleted Key Vault
-(and the APIM when `apim.mode: new`). Existing APIM / Foundry accounts / the production deployment are Terraform data
-sources and are never destroyed. Stale `.umbra/outputs.json` and `.umbra/env*` are removed.
+(and the APIM when `apim.mode: new`). Terraform uses `.umbra/foundry-provision.tfvars.json` when present. Foundry
+resource groups, accounts (purged after deletion so the name can be reused), projects and deployments that `deploy`
+created are destroyed; pre-existing APIM / Foundry resources are Terraform data sources and are never destroyed.
+Stale `.umbra/outputs.json`, `.umbra/env*` and `.umbra/foundry-provision.tfvars.json` are removed.
 
 ### config validate
 
@@ -427,16 +519,17 @@ sources and are never destroyed. Stale `.umbra/outputs.json` and `.umbra/env*` a
 ```
 
 Native structural validation against the rules of `config/umbra.schema.json`: required sections and keys, candidate
-fields per type (foundry → `deployment_name`; baseten / selfhosted → `base_url` + `model`; fireworks → `model`, or
-`deployment_name` with `hosting: foundry`), enums, numeric ranges (`sampling_percent` 0–100, `max_body_chars`
+fields per type (`foundry` / `fireworks-foundry` / `baseten-foundry` → `deployment_name` + `model_name` and an account,
+own or production's; `custom-foundry` → `deployment_name`, or `base_url` + `model`, never `create: true`; `external` →
+`base_url` + `model`, never `create: true`), distinct deployments per account, enums, numeric ranges (`sampling_percent` 0–100, `max_body_chars`
 1000–180000, ...), patterns (ids, environment, api_path, currency), unique candidate ids, unknown keys (typos), plus
 warnings for placeholders (`<...>`, `REPLACE_ME`), unpriced models and a judge equal to production.
 
 ```text
 == Configuration /repo/config/umbra.config.example.yaml ==
-WARN  config       candidates[2].model            placeholder value '<baseten-model-id-or-slug>' - replace it before deploying
-WARN  config       candidates[2].pricing          all prices are 0 - the model is reported as unpriced
-PASS  config       schema                         configuration is valid: 4 candidate(s) (foundry, fireworks, baseten, selfhosted), apim.mode existing, shadow.mode eventhub
+WARN  config       candidates[5].model            placeholder value '<baseten-model-id-or-slug>' - replace it before deploying
+WARN  config       candidates[5].pricing          all prices are 0 - the model is reported as unpriced
+PASS  config       schema                         configuration is valid: 7 candidate(s) (foundry, fireworks-foundry, baseten-foundry, custom-foundry, external), apim.mode existing, shadow.mode eventhub
 
 Summary: 1 PASS, 2 WARN, 0 FAIL, 0 INFO
 ```
@@ -469,9 +562,10 @@ are read by the scripts in addition to the documented ones and are accepted by `
 - `marketplace: { publisher, offer, plan }` — Azure Marketplace offer whose terms `check provider` verifies and
   `provider register` accepts.
 - `account_id` (Fireworks) — account used by `provider models` for `/v1/accounts/<id>/models|deployments`.
+- `judge.pricing` — official price of the judge model, written by `pricing update` (informational).
 
 Environment variables: `UMBRA_CONFIG`, `UMBRA_KEYVAULT_NAME`, `FIREWORKS_API_KEY`, `BASETEN_API_KEY`,
-`SELFHOSTED_API_KEY`, `FIREWORKS_ACCOUNT_ID`, `UMBRA_POLICY_DIR`, `UMBRA_POLL_SECONDS`, `NO_COLOR`; for tests
+`EXTERNAL_API_KEY`, `FIREWORKS_ACCOUNT_ID`, `UMBRA_POLICY_DIR`, `UMBRA_POLL_SECONDS`, `NO_COLOR`; for tests
 `UMBRA_STATE_DIR` (default `.umbra`), `UMBRA_REPORTS_DIR` (default `reports`) and `UMBRA_TODAY` (fixed date for the
 retirement checks).
 
@@ -481,6 +575,8 @@ retirement checks).
 |---|---|---|
 | `reports/preflight-<yyyy-MM-dd-HHmmss>.json` | preflight | JSON report |
 | `.umbra/outputs.json` | deploy, env | `terraform output -json`, mode 600 |
+| `.umbra/foundry-provision.tfvars.json` | deploy | Foundry resources Terraform creates / owns (removed by destroy) |
+| the configuration file | candidates add / remove, pricing update | text edits, comments preserved (written atomically) |
 | `.umbra/env`, `.umbra/env.ps1` | env | contain the APIM key, mode 600 |
 | `.umbra/policies/<mode>/*.xml` | policy render | default output directory |
 | `.umbra/captures/<run-id>/` | evaluate, demo | downloaded / simulated captures |
@@ -491,6 +587,7 @@ retirement checks).
 ```bash
 bash scripts/tests/run-bash-tests.sh        # offline tests (incl. the real Python dry-run demo when python3 exists): syntax, help, YAML parser, every command, exit codes
 bash scripts/tests/check-parity.sh           # static Bash <-> PowerShell parity check
+
 ```
 
 ```powershell
@@ -504,7 +601,7 @@ Invoke-Pester -Path scripts/tests/Umbra.Tests.ps1 -Output Detailed   # Pester 5,
   entries; `AZ_STUB_LOG` records every call (used to prove secrets never appear on a command line).
 - The Bash runner puts the stub first on `PATH`; on filesystems that forbid executing files (noexec mounts) it falls
   back to an exported `az` Bash function. On Linux / macOS, `pwsh` finds the same Bash stub on `PATH` as `az`; on
-  Windows the Pester suite uses `fixtures/bin/windows/az.cmd` → `az.ps1` (PowerShell port of the stub).
+  Windows the Pester suite uses `fixtures/bin/windows/az.cmd` → `az-stub.ps1` (PowerShell port of the stub).
 - The Pester suite also runs the Bash CLI (when `bash` is available) and asserts that both produce the same output.
 - `check-parity.sh` verifies that every `scripts/bash/*.sh` has a `scripts/pwsh/*.ps1` twin, every long flag of a Bash
   usage text has a PascalCase parameter (or alias) in the `.ps1`, and every literal table header and check name of the

@@ -1021,19 +1021,68 @@ cand_index() {  # cand_index <id> -> index or empty
 
 cand_enabled() { [[ "$(cfg_bool "candidates.$1.enabled" true)" == true ]]; }
 
-cand_is_foundry() {  # foundry type or Fireworks-on-Foundry
-  local t h
-  t=$(cand_get "$1" type); h=$(cand_get "$1" hosting direct)
-  [[ "$t" == "foundry" || ( "$t" == "fireworks" && "$h" == "foundry" ) ]]
+# Candidate types: foundry | fireworks-foundry | baseten-foundry (Foundry deployments UMBRA can create),
+# custom-foundry (existing Foundry deployment, or managed compute endpoint with base_url) and external.
+CANDIDATE_TYPES=(foundry fireworks-foundry baseten-foundry custom-foundry external)
+FOUNDRY_PROVISIONED_TYPES=(foundry fireworks-foundry baseten-foundry)
+
+cand_is_provisioned() { in_list "$(cand_get "$1" type)" "${FOUNDRY_PROVISIONED_TYPES[@]}"; }
+
+cand_is_foundry() {  # called through a Foundry account (deployment name as model)
+  cand_is_provisioned "$1" || [[ "$(cand_get "$1" type)" == "custom-foundry" && -z "$(cand_get "$1" base_url)" ]]
 }
 
 cand_account() { cand_get "$1" foundry_account_name "$(cfg_get production.foundry_account_name)"; }
 cand_rg() { cand_get "$1" foundry_resource_group "$(cfg_get production.foundry_resource_group)"; }
+cand_project() { cand_get "$1" project_name "$(cfg_get production.project_name)"; }
+cand_location() { cand_get "$1" location "$(production_location)"; }
+production_location() { cfg_get production.location "$(cfg_get umbra.location)"; }
 
-cand_secret() {  # Key Vault secret name holding the candidate's API key (empty = none)
-  local i=$1 s
-  s=$(cand_get "$i" api_key_secret)
-  if [[ -z "$s" && "$(cfg_kind "candidates.$i.auth")" == "map" ]]; then s=$(cand_get "$i" auth.secret); fi
+cand_create() {  # create: true (default) lets deploy create missing Foundry resources (provisioned types only)
+  cand_is_provisioned "$1" && [[ "$(cfg_bool "candidates.$1.create" true)" == true ]]
+}
+
+cand_format() {  # catalog model format (model_format, else per type)
+  local f
+  f=$(cand_get "$1" model_format)
+  if [[ -z "$f" ]]; then
+    case "$(cand_get "$1" type)" in
+      fireworks-foundry) f=Fireworks ;;
+      baseten-foundry) f=Baseten ;;
+      *) f=OpenAI ;;
+    esac
+  fi
+  printf '%s' "$f"
+}
+
+cand_provider() {  # provider family: fireworks | baseten | external | foundry
+  local t u
+  t=$(cand_get "$1" type); u=$(lower "$(cand_get "$1" base_url)")
+  case "$t" in
+    fireworks-foundry) printf 'fireworks' ;;
+    baseten-foundry) printf 'baseten' ;;
+    external)
+      if [[ "$u" == *fireworks.ai* ]]; then printf 'fireworks'
+      elif [[ "$u" == *baseten.co* ]]; then printf 'baseten'
+      else printf 'external'; fi ;;
+    *) printf 'foundry' ;;
+  esac
+}
+
+cand_secret() {  # Key Vault secret name holding the candidate's API key (empty = keyless / no auth); same rules as Terraform
+  local i=$1 s auth
+  auth=$(cand_get "$i" auth)
+  if cand_is_foundry "$i"; then
+    [[ "$auth" == "key" ]] && cand_get "$i" api_key_secret "$(cand_get "$i" id)-api-key"
+    return 0
+  fi
+  [[ "$auth" == "none" ]] && return 0
+  if [[ "$(cfg_kind "candidates.$i.auth")" == "map" ]]; then
+    [[ "$(lower "$(cand_get "$i" auth.header)")" == "none" ]] && return 0
+    s=$(cand_get "$i" auth.secret)
+  fi
+  [[ -z "$s" ]] && s=$(cand_get "$i" api_key_secret)
+  [[ -z "$s" ]] && s="$(cand_get "$i" id)-api-key"
   printf '%s' "$s"
 }
 
@@ -1067,9 +1116,12 @@ provider_key_env() {  # env var that may hold the provider key
   case "$1" in
     fireworks) printf 'FIREWORKS_API_KEY' ;;
     baseten) printf 'BASETEN_API_KEY' ;;
-    selfhosted) printf 'SELFHOSTED_API_KEY' ;;
+    external) printf 'EXTERNAL_API_KEY' ;;
   esac
 }
+
+provider_label() { case "$1" in fireworks) printf 'Fireworks' ;; baseten) printf 'Baseten' ;; *) printf '%s' "$1" ;; esac; }
+provider_feature() { printf '%s.EnableDeploy' "$(provider_label "$1")"; }  # subscription feature for <provider>-foundry
 
 pricing_label() {  # pricing_label <config path of the model block>
   local p=$1 ph in out cur
@@ -1305,6 +1357,284 @@ catalog_check() {
 
 _cat_r() { [[ -n "${CAT_QUIET:-}" ]] && return 0; add_result "$@"; }
 
+# ----------------------------------------------------------------------------------------------------------
+# Foundry provisioning (production type foundry, foundry / fireworks-foundry / baseten-foundry candidates and
+# the judge type foundry)
+# ----------------------------------------------------------------------------------------------------------
+judge_account() { cfg_get judge.foundry_account_name "$(cfg_get production.foundry_account_name)"; }
+judge_rg() { cfg_get judge.foundry_resource_group "$(cfg_get production.foundry_resource_group)"; }
+
+# foundry_targets_load -> parallel arrays (production, provisioned candidates, judge) T_ROLE T_ADDR T_RG T_ACCT T_PROJ T_LOC T_DEP T_MODEL T_FMT T_VER T_SKU
+# T_CAP T_CREATE (true|false). T_ADDR = Terraform address of the deployment when UMBRA owns it.
+foundry_targets_load() {
+  T_ROLE=(); T_ADDR=(); T_RG=(); T_ACCT=(); T_PROJ=(); T_LOC=(); T_DEP=(); T_MODEL=(); T_FMT=(); T_VER=(); T_SKU=(); T_CAP=(); T_CREATE=()
+  if [[ "$(cfg_get production.type foundry)" == "foundry" ]]; then
+    T_ROLE+=(production); T_ADDR+=("azurerm_cognitive_deployment.production[0]")
+    T_RG+=("$(cfg_get production.foundry_resource_group)"); T_ACCT+=("$(cfg_get production.foundry_account_name)")
+    T_PROJ+=("$(cfg_get production.project_name)"); T_LOC+=("$(production_location)")
+    T_DEP+=("$(cfg_get production.deployment_name)"); T_MODEL+=("$(cfg_get production.model_name)")
+    T_FMT+=("$(cfg_get production.model_format OpenAI)"); T_VER+=("$(cfg_get production.model_version)")
+    T_SKU+=("$(cfg_get production.sku GlobalStandard)"); T_CAP+=("$(cfg_get production.capacity 1)")
+    T_CREATE+=("$(cfg_bool production.create true)")
+  fi
+  local i n id
+  n=$(cand_count)
+  for ((i = 0; i < n; i++)); do
+    cand_enabled "$i" && cand_is_provisioned "$i" || continue
+    id=$(cand_get "$i" id)
+    T_ROLE+=("candidate $id"); T_ADDR+=("module.candidates.azurerm_cognitive_deployment.candidate[\"$id\"]")
+    T_RG+=("$(cand_rg "$i")"); T_ACCT+=("$(cand_account "$i")"); T_PROJ+=("$(cand_project "$i")"); T_LOC+=("$(cand_location "$i")")
+    T_DEP+=("$(cand_get "$i" deployment_name)"); T_MODEL+=("$(cand_get "$i" model_name)"); T_FMT+=("$(cand_format "$i")")
+    T_VER+=("$(cand_get "$i" model_version)"); T_SKU+=("$(cand_get "$i" sku GlobalStandard)"); T_CAP+=("$(cand_get "$i" capacity 50)")
+    if cand_create "$i"; then T_CREATE+=(true); else T_CREATE+=(false); fi
+  done
+  # Judge: skipped when it uses the same deployment as production or a candidate (that target covers it).
+  local jacct jdep k
+  if [[ "$(cfg_get judge.type)" == "foundry" ]]; then
+    jacct=$(judge_account); jdep=$(cfg_get judge.deployment_name)
+    for ((k = 0; k < ${#T_ROLE[@]}; k++)); do
+      [[ "${T_ACCT[k]}/${T_DEP[k]}" == "$jacct/$jdep" ]] && return 0
+    done
+    T_ROLE+=(judge); T_ADDR+=("azurerm_cognitive_deployment.judge[0]")
+    T_RG+=("$(judge_rg)"); T_ACCT+=("$jacct"); T_PROJ+=("$(cfg_get judge.project_name "$(cfg_get production.project_name)")")
+    T_LOC+=("$(cfg_get judge.location "$(production_location)")"); T_DEP+=("$jdep")
+    T_MODEL+=("$(cfg_get judge.model_name "$(cfg_get judge.model "$jdep")")"); T_FMT+=("$(cfg_get judge.model_format OpenAI)")
+    T_VER+=("$(cfg_get judge.model_version)"); T_SKU+=("$(cfg_get judge.sku GlobalStandard)"); T_CAP+=("$(cfg_get judge.capacity 50)")
+    T_CREATE+=("$(cfg_bool judge.create true)")
+  fi
+}
+
+# format_feature <model format> -> subscription feature needed to deploy it on Foundry (empty = none)
+format_feature() {
+  case "$(lower "$1")" in
+    fireworks) printf 'Fireworks.EnableDeploy' ;;
+    baseten) printf 'Baseten.EnableDeploy' ;;
+  esac
+}
+
+# foundry_feature_check <area> <feature> <label> -> PASS when Registered, FAIL otherwise (returns 1)
+declare -A _FEATURE_ST=()
+foundry_feature_check() {
+  local area=$1 feat=$2 label=$3 st prov
+  if [[ -z "${_FEATURE_ST[$feat]+x}" ]]; then
+    if az_run feature show --namespace Microsoft.CognitiveServices --name "$feat" --query properties.state -o tsv; then
+      _FEATURE_ST[$feat]=${AZ_OUT%$'\n'}
+    else
+      _FEATURE_ST[$feat]=NotRegistered
+    fi
+  fi
+  st=${_FEATURE_ST[$feat]}
+  prov=$(lower "${feat%%.*}")
+  if [[ "$st" == "Registered" ]]; then
+    pass "$area" "feature $feat" "Registered - needed by $label"
+    return 0
+  fi
+  fail "$area" "feature $feat" "${st:-NotRegistered} - needed by $label: ./umbra.sh provider register --provider $prov --wait"
+  return 1
+}
+
+_fp_create_allowed() {  # _fp_create_allowed <field array name> <value> [<account>] -> any target on it with create: true
+  local -n _arr=$1
+  local k
+  for k in "${!_arr[@]}"; do
+    [[ "${_arr[k]}" == "$2" && "${T_CREATE[k]}" == true && ( -z "${3:-}" || "${T_ACCT[k]}" == "$3" ) ]] && return 0
+  done
+  return 1
+}
+
+_fp_json_list() {  # _fp_json_list <items...> -> JSON array
+  local out="" x
+  for x in "$@"; do out+="${out:+, }$(json_str "$x")"; done
+  printf '[%s]' "$out"
+}
+
+# foundry_provision_plan <tfvars.json> [terraform state list text]
+# Checks every resource group, account, project and deployment of the Foundry targets: existing ones are reused
+# (Terraform only reads them), ones already in the Terraform state stay owned by UMBRA, missing ones are created by
+# Terraform when their target has create: true (FAIL otherwise). Missing deployments are validated against the
+# region's model catalog. Writes {"foundry_provision": {...}} to the file. FP_NEW = resources to create now.
+foundry_provision_plan() {
+  local file=$1 state=${2:-} area=provision
+  FP_NEW=0
+  foundry_targets_load
+  local -a c_rg=() c_acct=() c_proj=() c_dep=() vers=()
+  local -A rg_st=() acct_st=() acct_loc=() acct_pm=() proj_st=() dep_st=()
+  local umbra_rg k rg acct proj dep key loc ver st ok=0
+  umbra_rg=$(cfg_get umbra.resource_group.name)
+  _in_state() { [[ -n "$state" ]] && grep -Fxq -- "$1" <<< "$state"; }
+
+  for ((k = 0; k < ${#T_ROLE[@]}; k++)); do
+    if [[ -z "${T_RG[k]}" || -z "${T_ACCT[k]}" || -z "${T_DEP[k]}" || -z "${T_MODEL[k]}" ]]; then
+      fail "$area" "${T_ROLE[k]}" "needs foundry_resource_group, foundry_account_name, deployment_name and model_name"
+      ok=1
+    fi
+  done
+  (( ok )) && return 1
+
+  # resource groups ------------------------------------------------------------------------------------------
+  for ((k = 0; k < ${#T_ROLE[@]}; k++)); do
+    rg=${T_RG[k]}
+    [[ -n "${rg_st[$rg]+x}" ]] && continue
+    if [[ "$rg" == "$umbra_rg" ]]; then
+      rg_st[$rg]=umbra; info "$area" "resource group $rg" "UMBRA resource group (umbra.resource_group)"
+    elif _in_state "azurerm_resource_group.foundry[\"$rg\"]"; then
+      rg_st[$rg]=managed; c_rg+=("$rg"); info "$area" "resource group $rg" "created by UMBRA (Terraform state) - kept"
+    elif ! az_run group exists -n "$rg" -o tsv; then
+      fail "$area" "resource group $rg" "could not check: $(az_err_summary)"; ok=1; rg_st[$rg]=error
+    elif [[ "$(lower "${AZ_OUT%$'\n'}")" == "true" ]]; then
+      rg_st[$rg]=existing; pass "$area" "resource group $rg" "exists - reused"
+    elif _fp_create_allowed T_RG "$rg"; then
+      rg_st[$rg]=create; c_rg+=("$rg"); ((FP_NEW++))
+      info "$area" "resource group $rg" "missing - Terraform will create it in ${T_LOC[k]}"
+    else
+      rg_st[$rg]=missing; fail "$area" "resource group $rg" "not found and create: false - create it or set create: true"; ok=1
+    fi
+  done
+
+  # accounts -------------------------------------------------------------------------------------------------
+  for ((k = 0; k < ${#T_ROLE[@]}; k++)); do
+    acct=${T_ACCT[k]}; rg=${T_RG[k]}
+    [[ -n "${acct_st[$acct]+x}" ]] && continue
+    st=""
+    if _in_state "azurerm_cognitive_account.foundry[\"$acct\"]"; then
+      acct_st[$acct]=managed; acct_loc[$acct]=${T_LOC[k]}; acct_pm[$acct]=true; c_acct+=("$acct")
+      info "$area" "account $acct" "created by UMBRA (Terraform state) - kept"
+      continue
+    fi
+    case "${rg_st[$rg]}" in create|missing|error) st=missing ;; esac
+    if [[ -z "$st" ]]; then
+      if az_run cognitiveservices account show -n "$acct" -g "$rg" --query "[location, to_string(properties.allowProjectManagement)]" -o tsv; then
+        az_lines
+        acct_st[$acct]=existing; acct_loc[$acct]=${AZ_LINES[0]:-}; acct_pm[$acct]=$(lower "${AZ_LINES[1]:-}")
+        pass "$area" "account $acct" "exists in $rg (${acct_loc[$acct]}) - reused unchanged"
+        continue
+      elif az_not_found; then
+        st=missing
+      else
+        fail "$area" "account $acct" "could not read $acct in $rg: $(az_err_summary)"; ok=1; acct_st[$acct]=error
+        continue
+      fi
+    fi
+    if _fp_create_allowed T_ACCT "$acct"; then
+      acct_st[$acct]=create; acct_loc[$acct]=${T_LOC[k]}; acct_pm[$acct]=true; c_acct+=("$acct"); ((FP_NEW++))
+      info "$area" "account $acct" "missing - Terraform will create it in $rg (${T_LOC[k]}, kind AIServices, custom subdomain $acct)"
+    else
+      acct_st[$acct]=missing; fail "$area" "account $acct" "not found in $rg and create: false - create it or set create: true"; ok=1
+    fi
+  done
+
+  # projects -------------------------------------------------------------------------------------------------
+  for ((k = 0; k < ${#T_ROLE[@]}; k++)); do
+    proj=${T_PROJ[k]}; acct=${T_ACCT[k]}; rg=${T_RG[k]}
+    [[ -z "$proj" ]] && continue
+    key="$acct/$proj"
+    [[ -n "${proj_st[$key]+x}" ]] && continue
+    st=""
+    if _in_state "azurerm_cognitive_account_project.foundry[\"$key\"]"; then
+      proj_st[$key]=managed; c_proj+=("$key"); info "$area" "project $key" "created by UMBRA (Terraform state) - kept"
+      continue
+    fi
+    case "${acct_st[$acct]}" in create|missing|error) st=missing ;; esac
+    if [[ -z "$st" ]]; then
+      if az_run resource show -g "$rg" --namespace Microsoft.CognitiveServices --parent "accounts/$acct" --resource-type projects -n "$proj" --query id -o tsv; then
+        proj_st[$key]=existing; pass "$area" "project $key" "exists - reused"
+        continue
+      elif az_not_found; then
+        st=missing
+      else
+        fail "$area" "project $key" "could not read: $(az_err_summary)"; ok=1; proj_st[$key]=error
+        continue
+      fi
+    fi
+    proj_st[$key]=missing
+    if ! _fp_create_allowed T_PROJ "$proj" "$acct"; then
+      fail "$area" "project $key" "not found and create: false - create it, remove project_name or set create: true"; ok=1
+    elif [[ "${acct_pm[$acct]}" != "true" ]]; then
+      fail "$area" "project $key" "missing, but account $acct does not allow projects (allowProjectManagement false) - enable it, use another account or remove project_name"; ok=1
+    else
+      proj_st[$key]=create; c_proj+=("$key"); ((FP_NEW++))
+      info "$area" "project $key" "missing - Terraform will create it"
+    fi
+  done
+
+  # deployments ----------------------------------------------------------------------------------------------
+  for ((k = 0; k < ${#T_ROLE[@]}; k++)); do
+    acct=${T_ACCT[k]}; rg=${T_RG[k]}; dep=${T_DEP[k]}; key="$acct/$dep"
+    if [[ -n "${dep_st[$key]+x}" ]]; then
+      fail "$area" "deployment $key" "${T_ROLE[k]}: deployment already used by another model - deployment names must be distinct"; ok=1
+      continue
+    fi
+    st=""; ver=""
+    if _in_state "${T_ADDR[k]}"; then
+      dep_st[$key]=managed; c_dep+=("$key")
+      if [[ -z "${T_VER[k]}" ]] && az_run cognitiveservices account deployment show -n "$acct" -g "$rg" --deployment-name "$dep" --query properties.model.version -o tsv; then
+        ver=${AZ_OUT%$'\n'}
+        [[ -n "$ver" ]] && vers+=("$key" "$ver")
+      fi
+      info "$area" "deployment $key" "${T_ROLE[k]}: created by UMBRA (Terraform state) - kept"
+      continue
+    fi
+    case "${acct_st[$acct]}" in create|missing|error) st=missing ;; esac
+    if [[ -z "$st" ]]; then
+      if az_run cognitiveservices account deployment show -n "$acct" -g "$rg" --deployment-name "$dep" --query properties.provisioningState -o tsv; then
+        dep_st[$key]=existing; st=${AZ_OUT%$'\n'}
+        if [[ "$st" == "Failed" ]]; then
+          fail "$area" "deployment $key" "${T_ROLE[k]}: exists but provisioning state is Failed - fix or delete it (UMBRA never modifies existing deployments)"; ok=1
+        elif [[ -n "$st" && "$st" != "Succeeded" ]]; then
+          warn "$area" "deployment $key" "${T_ROLE[k]}: exists, provisioning state $st - reused unchanged"
+        else
+          pass "$area" "deployment $key" "${T_ROLE[k]}: exists - reused unchanged"
+        fi
+        continue
+      elif az_not_found; then
+        st=missing
+      else
+        fail "$area" "deployment $key" "${T_ROLE[k]}: could not read: $(az_err_summary)"; ok=1; dep_st[$key]=error
+        continue
+      fi
+    fi
+    dep_st[$key]=missing
+    if [[ "${T_CREATE[k]}" != true ]]; then
+      fail "$area" "deployment $key" "${T_ROLE[k]}: not found and create: false - create it or set create: true"; ok=1
+      continue
+    fi
+    if ! is_int "${T_CAP[k]}" || ! num_le 1 "${T_CAP[k]}"; then
+      fail "$area" "deployment $key" "${T_ROLE[k]}: capacity must be an integer >= 1"; ok=1
+      continue
+    fi
+    local feat
+    feat=$(format_feature "${T_FMT[k]}")
+    if [[ -n "$feat" ]] && ! foundry_feature_check "$area" "$feat" "${T_ROLE[k]} ($key)"; then
+      ok=1
+      continue
+    fi
+    loc=${acct_loc[$acct]:-${T_LOC[k]}}
+    if ! catalog_check "$area" "${T_ROLE[k]} $dep" "$loc" "${T_MODEL[k]}" "${T_FMT[k]}" "${T_VER[k]}" "${T_SKU[k]}" "${T_CAP[k]}" || [[ -z "$CAT_VERSION" ]]; then
+      fail "$area" "deployment $key" "${T_ROLE[k]}: cannot be created - resolve the catalog errors above"; ok=1
+      continue
+    fi
+    dep_st[$key]=create; c_dep+=("$key"); ((FP_NEW++))
+    [[ -z "${T_VER[k]}" ]] && vers+=("$key" "$CAT_VERSION")
+    info "$area" "deployment $key" "${T_ROLE[k]}: missing - Terraform will create ${T_MODEL[k]} $CAT_VERSION (${T_FMT[k]}) ${T_SKU[k]} capacity ${T_CAP[k]}"
+  done
+
+  local vjson="" j
+  for ((j = 0; j < ${#vers[@]}; j += 2)); do vjson+="${vjson:+, }$(json_str "${vers[j]}"): $(json_str "${vers[j+1]}")"; done
+  mkdir -p "$(dirname "$file")"
+  {
+    printf '{\n  "foundry_provision": {\n'
+    printf '    "resource_groups": %s,\n' "$(_fp_json_list "${c_rg[@]}")"
+    printf '    "accounts": %s,\n' "$(_fp_json_list "${c_acct[@]}")"
+    printf '    "projects": %s,\n' "$(_fp_json_list "${c_proj[@]}")"
+    printf '    "deployments": %s,\n' "$(_fp_json_list "${c_dep[@]}")"
+    printf '    "model_versions": {%s}\n  }\n}\n' "$vjson"
+  } > "$file"
+  if (( ! ok )); then
+    if (( FP_NEW )); then info "$area" "summary" "$FP_NEW Foundry resource(s) to create - written to $file"
+    else pass "$area" "summary" "every Foundry resource exists - written to $file"; fi
+  fi
+  return "$ok"
+}
 # ----------------------------------------------------------------------------------------------------------
 # Policy XML helpers (reference render_policies.py equivalent, grep/Bash only)
 # ----------------------------------------------------------------------------------------------------------

@@ -1,0 +1,5 @@
+
+== Foundry account umbra-foundry (rg-umbra-dev) ==
+FAIL  prereq       az-login                       not signed in to the Azure CLI - run: az login (Please run 'az login' to setup account.)
+
+Summary: 0 PASS, 0 WARN, 1 FAIL, 0 INFO

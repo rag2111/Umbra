@@ -1,0 +1,29 @@
+Usage: ./umbra.sh env [--outputs <file>] [--apim-subscription <name>] [--skip-key] [--config <file>] [--output table|json]
+
+Reads the Terraform outputs (terraform output -json, saved to .umbra/outputs.json; or --outputs <file>) and
+writes .umbra/env and .umbra/env.ps1 with (Terraform output -> variable; outputs from infra/terraform/outputs.tf):
+  apim_gateway_url -> UMBRA_GATEWAY_URL           umbra_api_path -> UMBRA_API_PATH
+  umbra_api_base_url -> UMBRA_ENDPOINT            resource_group_name -> UMBRA_RESOURCE_GROUP
+  key_vault_name -> UMBRA_KEYVAULT_NAME           key_vault_uri -> UMBRA_KEYVAULT_URI
+  results_storage_account -> UMBRA_RESULTS_ACCOUNT  results_container -> UMBRA_RESULTS_CONTAINER (default captures)
+  results_store -> UMBRA_RESULTS_STORE            cosmos_endpoint -> UMBRA_COSMOS_ENDPOINT
+  scoreboard_url -> UMBRA_SCOREBOARD_URL          scoreboard_storage_account -> UMBRA_SCOREBOARD_ACCOUNT
+  event_hub_namespace -> UMBRA_EVENTHUB_NAMESPACE   event_hub_name -> UMBRA_EVENTHUB_NAME
+  dispatcher_name -> UMBRA_DISPATCHER_NAME        dispatcher_hosting -> UMBRA_DISPATCHER_HOSTING
+  shadow_mode -> UMBRA_SHADOW_MODE                application_insights_name -> UMBRA_APPINSIGHTS_NAME
+  plus UMBRA_CONFIG, UMBRA_APIM_NAME / UMBRA_APIM_RESOURCE_GROUP (from the config), UMBRA_APIM_SUBSCRIPTION and
+  UMBRA_APIM_KEY = primary key of the APIM subscription umbra-clients (az rest POST
+  .../service/<apim>/subscriptions/umbra-clients/listSecrets, as in the subscription_key_instructions output).
+Missing outputs fall back to the configuration where possible.
+Load the file with:  source .umbra/env      (PowerShell:  . ./.umbra/env.ps1)
+
+Flags
+  --outputs <file>            Terraform outputs JSON (default: refresh from terraform, else .umbra/outputs.json)
+  --apim-subscription <name>  APIM subscription whose key is retrieved (default umbra-clients)
+  --skip-key                  Do not retrieve the APIM subscription key
+  --config <file>             Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>              table | json
+  --no-color                  Disable colours
+  --help                      This help
+
+Exit codes: 0 written, 1 gateway URL missing / write failed, 2 no Terraform outputs or az missing

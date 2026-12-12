@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# umbra provider models - list the models a provider offers (and, for Fireworks on Foundry, the region catalog
-# and quota). Data the provider API does not expose (region, rate limits, quota) is reported as
+# umbra provider models - list the models a provider offers (and, for Fireworks / Baseten on Foundry, the region
+# catalog and quota). Data the provider API does not expose (region, rate limits, quota) is reported as
 # "N/A (not exposed by provider)" - never invented.
 set -o pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
@@ -13,18 +13,19 @@ Usage: ./umbra.sh provider models --provider fireworks|baseten [--region <region
   fireworks   Serverless models: GET https://api.fireworks.ai/inference/v1/models; with an account id
               (--account-id, candidates[].account_id or FIREWORKS_ACCOUNT_ID) also
               GET https://api.fireworks.ai/v1/accounts/<id>/models and /deployments.
-              Fireworks on Foundry: az cognitiveservices model list -l <region> filtered on format Fireworks /
-              name FW-* (version, SKUs, capacity default/max, retirement) and the matching quota lines of
-              az cognitiveservices usage list.
+              Fireworks on Foundry (fireworks-foundry): az cognitiveservices model list -l <region> filtered on
+              format Fireworks / name FW-* (version, SKUs, capacity default/max, retirement) and the matching
+              quota lines of az cognitiveservices usage list.
   baseten     Model APIs: GET https://inference.baseten.co/v1/models (Authorization: Bearer <key>) and
               dedicated models: GET https://api.baseten.co/v1/models (Authorization: Api-Key <key>).
-              Baseten does not expose serving regions: --region is reported as N/A and models are still listed.
+              Baseten does not expose serving regions through its API: reported as N/A, models still listed.
+              Baseten on Foundry (baseten-foundry): region catalog filtered on format Baseten / name B10-* and quota.
 All calls use az rest --skip-authorization-header. The API key comes from FIREWORKS_API_KEY / BASETEN_API_KEY
-or from Key Vault (secret of the provider's first candidate, default <provider>-api-key); it is never printed.
+or from Key Vault (secret of the provider's first external candidate, default <provider>-api-key); never printed.
 
 Flags
   --provider <name>         fireworks | baseten (required)
-  --region, --location <r>  Region (Fireworks on Foundry catalog/quota; default umbra.location)
+  --region, --location <r>  Region (Foundry catalog/quota; default umbra.location)
   --account-id <id>         Fireworks account id
   --filter <text>           Only models containing <text>
   --vault <name>            Key Vault holding the API key
@@ -79,7 +80,7 @@ main() {
   envname=$(provider_key_env "$PROVIDER")
   n=$(cand_count)
   for ((i = 0; i < n; i++)); do
-    if [[ "$(cand_get "$i" type)" == "$PROVIDER" ]] && ! cand_is_foundry "$i"; then
+    if [[ "$(cand_provider "$i")" == "$PROVIDER" ]] && ! cand_is_provisioned "$i"; then
       [[ -z "$secret" ]] && secret=$(cand_secret "$i")
       [[ -z "$account" && "$PROVIDER" == "fireworks" ]] && account=$(cand_get "$i" account_id)
     fi
@@ -136,6 +137,7 @@ main() {
         report_rest_error "dedicated models" "$url"
       fi
     fi
+    foundry_catalog_and_quota "$region"
     umbra_finish
   fi
 
@@ -188,18 +190,26 @@ main() {
     fi
   fi
 
-  # Fireworks on Foundry: region catalog + quota ---------------------------------------------------------------------
+  foundry_catalog_and_quota "$region"
+  umbra_finish
+}
+
+# Fireworks / Baseten on Foundry: region catalog (format Fireworks|Baseten, name FW-*|B10-*) + quota lines.
+foundry_catalog_and_quota() {
+  local region=$1 label fmt prefix line cnt
+  label=$(provider_label "$PROVIDER"); fmt=${label,,}
+  if [[ "$PROVIDER" == "fireworks" ]]; then prefix=FW-; else prefix=B10-; fi
   if (( ! AZ_LOGGED_IN )); then
-    warn provider "foundry catalog" "not signed in to Azure (az login) - Fireworks on Foundry catalog and quota skipped"
-    umbra_finish
+    warn provider "foundry catalog" "not signed in to Azure (az login) - $label on Foundry catalog and quota skipped"
+    return 0
   fi
-  add_table "Fireworks models on Foundry in $region" "Model" "Version" "Lifecycle" "SKU capacity (default/max)" "Retirement"
+  add_table "$label models on Foundry in $region" "Model" "Version" "Lifecycle" "SKU capacity (default/max)" "Retirement"
   if catalog_load "$region"; then
     local row j caps dep
     cnt=0
     for row in "${CATALOG_ROWS[@]}"; do
       split_tsv "$row"
-      [[ "${F[0],,}" == "fireworks" || "${F[1]}" == FW-* ]] || continue
+      [[ "${F[0],,}" == "$fmt" || "${F[1]}" == "$prefix"* ]] || continue
       matches "${F[1]}" || continue
       local -a sk=() de=() mx=()
       IFS=, read -r -a sk <<< "${F[6]:-}"; IFS=, read -r -a de <<< "${F[7]:-}"; IFS=, read -r -a mx <<< "${F[8]:-}"
@@ -210,29 +220,28 @@ main() {
       ((cnt++))
     done
     if (( cnt > 0 )); then
-      pass provider "foundry catalog" "$cnt Fireworks model version(s) in the $region catalog"
+      pass provider "foundry catalog" "$cnt $label model version(s) in the $region catalog"
     else
-      info provider "foundry catalog" "no Fireworks models in the $region catalog"
+      info provider "foundry catalog" "no $label models in the $region catalog"
     fi
   else
     warn provider "foundry catalog" "could not list the model catalog in $region: $CATALOG_ERROR"
   fi
-  add_table "Fireworks quota on Foundry in $region" "Usage name" "Used" "Limit" "Free" "Unit"
+  add_table "$label quota on Foundry in $region" "Usage name" "Used" "Limit" "Free" "Unit"
   if az_run cognitiveservices usage list -l "$region" --query "[].[name.value, currentValue, limit, unit]" -o tsv; then
     az_lines; cnt=0
     local u l
     for line in "${AZ_LINES[@]}"; do
       [[ -z "$line" ]] && continue
       split_tsv "$line"
-      [[ "${F[0],,}" == *fireworks* || "${F[0],,}" == *fw-* ]] || continue
+      [[ "${F[0],,}" == *"$fmt"* || "${F[0],,}" == *"${prefix,,}"* ]] || continue
       u=$(fmt_num "${F[1]:-0}"); l=$(fmt_num "${F[2]:-0}")
       add_row "${F[0]}" "$u" "$l" "$(num_calc "$l - $u")" "${F[3]:-}"; ((cnt++))
     done
-    info provider "foundry quota" "$cnt Fireworks quota line(s) in $region"
+    info provider "foundry quota" "$cnt $label quota line(s) in $region"
   else
     warn provider "foundry quota" "could not list quota in $region: $(az_err_summary)"
   fi
-  umbra_finish
 }
 
 main "$@"

@@ -15,7 +15,7 @@ client ──► APIM ──► production model ──► response to client (u
    Shadow Dispatcher (Function App: Event Hub trigger | Container App Job: KEDA)
      ├─ normalise body (same rules as the APIM policy + per-candidate drop_params / overrides / floor)
      ├─ fan out (asyncio + httpx, per-candidate semaphore, timeout, retries)
-     │     foundry ─ fireworks ─ baseten ─ selfhosted ─ external
+     │     foundry ─ fireworks-foundry ─ baseten-foundry ─ custom-foundry ─ external
      ├─ OpenTelemetry span per call  ──► App Insights `dependencies` (umbra.candidate_call)
      └─ results store: blob | cosmos | table   (production + candidate umbra-capture/v1 records)
                                                ▼
@@ -129,12 +129,9 @@ Every provider is called with the same OpenAI-compatible `POST …/chat/completi
 
 | type | URL | Auth |
 |---|---|---|
-| `foundry` | `https://<account>.openai.azure.com/openai/v1/chat/completions`, or the endpoint from `UMBRA_FOUNDRY_ENDPOINTS`. `model` is set to `deployment_name`. | Default: Entra ID bearer token (scope `https://cognitiveservices.azure.com/.default`). With `auth: key`: `api-key: <secret api_key_secret>`. |
-| `fireworks` (`hosting: direct`) | `base_url + /chat/completions` | `Authorization: Bearer <secret>` |
-| `fireworks` (`hosting: foundry`) | Same as `foundry`, using `foundry_account_name` and `deployment_name` | Same as `foundry` |
-| `baseten` | `base_url + /chat/completions` (Model APIs or a dedicated `/environments/production/sync/v1`) | `Authorization: Bearer <secret>`. This is what the OpenAI SDK sends with `api_key`, and Baseten's OpenAI-compatible endpoints accept it. Baseten's native REST API uses `Api-Key <key>`; that form is not needed here. |
-| `selfhosted` | `base_url + /chat/completions` | `auth: {header, secret, prefix}` produces `<header>: <prefix><secret>`. With `header: none`, or with no `auth` and no `api_key_secret`, no credential is sent. |
-| `external` | `base_url + /chat/completions` | `Authorization: Bearer <secret>` |
+| `foundry`, `fireworks-foundry`, `baseten-foundry` | `https://<account>.openai.azure.com/openai/v1/chat/completions`, or the endpoint from `UMBRA_FOUNDRY_ENDPOINTS`. `<account>` is `foundry_account_name`, defaulting to `production.foundry_account_name`. `model` is set to `deployment_name`. | Default: Entra ID bearer token (scope `https://cognitiveservices.azure.com/.default`). With `auth: key`: `api-key: <secret api_key_secret, default <id>-api-key>`. |
+| `custom-foundry` without `base_url` | Same as `foundry`: an existing (e.g. fine-tuned) deployment on the account | Same as `foundry` |
+| `custom-foundry` with `base_url`, `external` | `base_url + /chat/completions` (Fireworks / Baseten APIs, Foundry managed compute, vLLM, TGI, …) | Default `Authorization: Bearer <secret api_key_secret, default <id>-api-key>` (what the OpenAI SDK sends; Baseten's OpenAI-compatible endpoints accept it too). `auth: {header, secret, prefix}` produces `<header>: <prefix><secret>` (prefix default `Bearer `). `auth: none` or `header: none` sends no credential. |
 | `mock` | No network | Deterministic fake completion, for tests and demos |
 
 ### Adding a provider type
@@ -233,7 +230,8 @@ missing, a built-in parser for the documented YAML subset is used.
 cd dispatcher/python
 func azure functionapp publish <function-app-name> --python
 # or zip deploy (remote build)
-zip -r ../dispatcher.zip . -x 'tests/*' '__pycache__/*' 'Dockerfile' 'job_main.py'
+zip -r ../dispatcher.zip . -x 'tests/*' '*__pycache__/*' '.pytest_cache/*' 'Dockerfile' '.dockerignore' \
+  'job_main.py' 'local.settings.json*' 'pyproject.toml' '.funcignore'
 az functionapp deployment source config-zip -g <rg> -n <function-app-name> --src ../dispatcher.zip --build-remote true
 ```
 

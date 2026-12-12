@@ -19,8 +19,9 @@ provider "azurerm" {
       recover_soft_deleted         = true
     }
     cognitive_account {
-      # UMBRA never creates or deletes Foundry accounts; keep the safe default anyway.
-      purge_soft_delete_on_destroy = false
+      # Only affects Foundry accounts created by UMBRA (existing accounts are data sources and are never destroyed):
+      # purge them so a later deploy can recreate the same name / custom subdomain.
+      purge_soft_delete_on_destroy = true
     }
   }
 }

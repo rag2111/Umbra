@@ -1,0 +1,22 @@
+
+== Render APIM policies (apim-fanout) ==
+PASS  policy       existing-api-snippet.xml       /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/pol-fan/existing-api-snippet.xml
+PASS  policy       fragment-umbra-capture-error.xml /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/pol-fan/fragment-umbra-capture-error.xml
+PASS  policy       fragment-umbra-capture-log.xml /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/pol-fan/fragment-umbra-capture-log.xml
+PASS  policy       fragment-umbra-shadow-capture.xml /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/pol-fan/fragment-umbra-shadow-capture.xml
+PASS  policy       umbra-api-policy.xml           /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/pol-fan/umbra-api-policy.xml
+PASS  policy       umbra-candidates-api-policy.xml /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/pol-fan/umbra-candidates-api-policy.xml
+INFO  policy       named values                   referenced (created by Terraform): {{umbra-gateway-url}} {{umbra-include-operations}} {{umbra-max-body-chars}} {{umbra-production-deployment}} {{umbra-redact-pii}} {{umbra-sampling-percent}} {{umbra-shadow-enabled}} {{umbra-shadow-subscription-key}} 
+INFO  policy       paste                          fragments -> APIM > Policy fragments (umbra-shadow-capture, umbra-capture-log, umbra-capture-error); existing-api-snippet.xml -> your LLM API policy
+
+Rendered policies (apim-fanout)
+File                               Placeholders  XML  Backend policies
+---------------------------------  ------------  ---  ----------------
+existing-api-snippet.xml           none          ok   1
+fragment-umbra-capture-error.xml   none          ok   0
+fragment-umbra-capture-log.xml     none          ok   0
+fragment-umbra-shadow-capture.xml  none          ok   0
+umbra-api-policy.xml               none          ok   1
+umbra-candidates-api-policy.xml    none          ok   1
+
+Summary: 6 PASS, 0 WARN, 0 FAIL, 2 INFO

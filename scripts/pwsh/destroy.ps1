@@ -1,8 +1,8 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    umbra destroy - terraform destroy with the same configuration; only UMBRA-created resources are destroyed
-    (PowerShell twin of scripts/bash/destroy.sh).
+    umbra destroy - terraform destroy with the same configuration; only UMBRA-created resources are destroyed (including
+    Foundry resources deploy created; PowerShell twin of scripts/bash/destroy.sh).
 .EXAMPLE
     ./umbra.ps1 destroy -Yes -Purge
 #>
@@ -25,11 +25,12 @@ Usage: ./umbra.ps1 destroy [-Yes] [-Purge] [-Config <file>] [-Output table|json]
   1. Lists the resources in the Terraform state (terraform state list, data sources excluded) = what will be destroyed
   2. Asks for confirmation (type the environment name) unless -Yes
   3. terraform -chdir=infra/terraform destroy -input=false -auto-approve -var config_path=<absolute config path>
-     -var subscription_id=<active az subscription>
+     -var subscription_id=<active az subscription> [-var-file=.umbra/foundry-provision.tfvars.json]
   4. -Purge: purges the soft-deleted UMBRA Key Vault (az keyvault purge) and, with apim.mode new, the soft-deleted
      APIM (az apim deletedservice purge) so the names can be reused immediately
-  5. Removes .umbra/outputs.json, .umbra/env and .umbra/env.ps1 (stale)
-Existing resources referenced with apim.mode existing / production Foundry are never destroyed.
+  5. Removes .umbra/outputs.json, .umbra/env, .umbra/env.ps1 and .umbra/foundry-provision.tfvars.json (stale)
+Foundry resource groups / accounts (purged, so the name can be reused) / projects / deployments created by deploy
+are destroyed. Pre-existing resources (apim.mode existing, Foundry resources that already existed) never are.
 
 Parameters (kebab-case forms such as --yes / --purge are accepted through ./umbra.ps1)
   -Yes             Do not ask for confirmation (required when not running in a terminal)
@@ -70,7 +71,7 @@ if ($res.Count -eq 0) {
     Add-UmbraResult INFO destroy 'state' 'the Terraform state holds no UMBRA resource - nothing to destroy'
     exit (Complete-UmbraCommand)
 }
-Add-UmbraResult INFO destroy 'scope' "$($res.Count) UMBRA resource(s); existing APIM / Foundry accounts / production deployment are data sources and stay untouched"
+Add-UmbraResult INFO destroy 'scope' "$($res.Count) UMBRA resource(s), including Foundry resource groups / accounts / projects / deployments deploy created; pre-existing APIM and Foundry resources are data sources and stay untouched"
 
 $ErrorActionPreference = 'Continue'
 $kv = [string](& terraform "-chdir=$tf" output -raw key_vault_name 2>$null)
@@ -90,7 +91,11 @@ if (-not $Yes) {
         exit (Complete-UmbraCommand)
     }
 }
-if ((Invoke-UmbraTool @('terraform', "-chdir=$tf", 'destroy', '-input=false', '-auto-approve', '-var', "config_path=$cfgPath", '-var', "subscription_id=$((Get-UmbraAzAccount).SubscriptionId)")) -ne 0) {
+$sd = Get-UmbraStateDir
+$provision = Join-Path $sd 'foundry-provision.tfvars.json'
+$tfVars = [System.Collections.Generic.List[string]]::new([string[]]@('-var', "config_path=$cfgPath", '-var', "subscription_id=$((Get-UmbraAzAccount).SubscriptionId)"))
+if (Test-Path -LiteralPath $provision -PathType Leaf) { $tfVars.Add("-var-file=$provision") }
+if ((Invoke-UmbraTool (@('terraform', "-chdir=$tf", 'destroy', '-input=false', '-auto-approve') + $tfVars.ToArray())) -ne 0) {
     Add-UmbraResult FAIL destroy 'terraform destroy' 'failed - rerun ./umbra.sh destroy (idempotent)'
     exit (Complete-UmbraCommand)
 }
@@ -111,7 +116,6 @@ if ($Purge) {
         else { Add-UmbraResult WARN destroy 'purge apim' "${apim}: $(Get-UmbraAzErrorSummary $r)" }
     }
 }
-$sd = Get-UmbraStateDir
-foreach ($f in @('outputs.json', 'env', 'env.ps1')) { Remove-Item -LiteralPath (Join-Path $sd $f) -Force -ErrorAction SilentlyContinue }
-Add-UmbraResult INFO destroy 'local files' 'removed .umbra/outputs.json, .umbra/env, .umbra/env.ps1'
+foreach ($f in @('outputs.json', 'env', 'env.ps1', 'foundry-provision.tfvars.json')) { Remove-Item -LiteralPath (Join-Path $sd $f) -Force -ErrorAction SilentlyContinue }
+Add-UmbraResult INFO destroy 'local files' 'removed .umbra/outputs.json, .umbra/env, .umbra/env.ps1, .umbra/foundry-provision.tfvars.json'
 exit (Complete-UmbraCommand)

@@ -1,0 +1,25 @@
+Usage: ./umbra.sh check foundry [--name <account>] [--rg <resource-group>] [--config <file>] [--output table|json]
+
+Checks a Foundry (AIServices) / Azure OpenAI account (default: production.foundry_account_name /
+production.foundry_resource_group): exists, region, kind, endpoint, local auth disabled, public network access,
+and every deployment (model name / version / format, SKU type, capacity in TPM x1000 or PTU, RAI policy).
+Verifies the production deployment, the foundry / fireworks-foundry / baseten-foundry / custom-foundry candidates,
+the judge and their projects on this account. With create: true (default) a missing account, project or deployment
+of production, of a foundry / fireworks-foundry / baseten-foundry candidate or of the judge is reported as INFO
+(./umbra.sh deploy creates it); missing deployments are checked against the region's model catalog (format,
+version, SKU, retirement, capacity <= max, EU Data Boundary, DataZone) and, for Fireworks / Baseten models, the
+subscription feature Fireworks.EnableDeploy / Baseten.EnableDeploy must be Registered. custom-foundry deployments,
+the judge embeddings deployment and everything with create: false must exist.
+
+Flags
+  --name, -n <account>              Foundry / Azure OpenAI account name
+  --rg, --resource-group, -g <rg>   Resource group of the account
+  --config <file>                   Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>                    table | json
+  --no-color                        Disable colours
+  --help                            This help
+
+Example
+  ./umbra.sh check foundry --name my-foundry --rg rg-ai-prod
+
+Exit codes: 0 OK, 1 blocking problem, 2 az missing or not signed in

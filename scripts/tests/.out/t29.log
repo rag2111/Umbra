@@ -1,0 +1,5 @@
+
+== Configuration /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/nope.yaml ==
+FAIL  prereq       config                         configuration file not found: /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/nope.yaml (copy config/umbra.config.example.yaml)
+
+Summary: 0 PASS, 0 WARN, 1 FAIL, 0 INFO

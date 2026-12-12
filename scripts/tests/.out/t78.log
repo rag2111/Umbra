@@ -1,0 +1,22 @@
+
+== Dry-run demo real1 (no Azure) ==
+INFO  demo         emulator                       python3 -m umbra_emulator dry-run --config /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/demo-real.yaml --dataset /mnt/c/SourceCode/Umbra-kit/datasets/contoso-customer-support/cases.jsonl --out /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/captures/real1/captures.jsonl
+[emulator] dry-run: 67 cases x 1 repeat x 2 models = 134 records -> /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/captures/real1/captures.jsonl
+  production       ok   66  errors   1  p50 1544.4 ms  p95 2083.7 ms
+  foundry-mini     ok   67  errors   0  p50 911.0 ms  p95 1375.8 ms
+PASS  demo         emulator                       134 capture record(s) in /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/captures/real1/captures.jsonl
+INFO  demo         evaluator                      python3 -m umbra_evaluator run --config /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/demo-real.yaml --input /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/captures/real1/captures.jsonl --dataset /mnt/c/SourceCode/Umbra-kit/datasets/contoso-customer-support/cases.jsonl --out /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/results-real/real1 --run-id real1 --mock-judge --monthly-requests 1500000
+[umbra] 67 calls, 67 cases, models: production + foundry-mini
+[umbra] judging with mock judge ...
+[umbra] wrote /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/results-real/real1/results.json and /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/results-real/real1/scoreboard.html
+UMBRA scoreboard — run real1 — 67 cases / 67 calls
+Model             QI  Judge   Pass    W/T/L   Sim  p50 ms  p95 ms  TTFT  USD/1k  Monthly  Saving   Err  Verdict                               
+----------------------------------------------------------------------------------------------------------------------------------------------
+gpt-5.4 (prod)  96.3   9.78  95.5%        -     -    1541    2043   804   0.831     1247       -  1.5%  Baseline                              
+foundry-mini    91.1   9.11  88.1%  2/52/12  0.91     911    1376   481   0.135      203   83.8%  0.0%  Ready for subset [BEST VALUE, FASTEST]
+! Mock judge: scores are deterministic heuristics, not a quality measure.
+Recommended: foundry-mini — Ready for subset (classification, code_sql, edge_cases, multi_turn, rag_qa, structured_extraction, tone_empathy)
+PASS  demo         evaluator                      results in /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/results-real/real1
+PASS  demo         scoreboard                     /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/results-real/real1/scoreboard.html
+
+Summary: 3 PASS, 0 WARN, 0 FAIL, 2 INFO

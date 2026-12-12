@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    umbra check provider - readiness of a non-Foundry provider (PowerShell twin of scripts/bash/check-provider.sh).
+    umbra check provider - readiness of a provider family (PowerShell twin of scripts/bash/check-provider.sh).
 .EXAMPLE
     ./umbra.ps1 check provider -Provider fireworks
 #>
@@ -19,19 +19,24 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib/Common.psm1') -Force
 
 $usage = @'
-Usage: ./umbra.ps1 check provider -Provider fireworks|baseten|selfhosted [-Vault <name>] [-Config <file>] [-Output table|json]
+Usage: ./umbra.ps1 check provider -Provider fireworks|baseten|external [-Vault <name>] [-Config <file>] [-Output table|json]
 
+Provider families: fireworks = fireworks-foundry candidates + external candidates on api.fireworks.ai;
+baseten = baseten-foundry candidates + external candidates on *.baseten.co; external = every other external candidate.
   fireworks   Microsoft.CognitiveServices registration, subscription feature Fireworks.EnableDeploy (needed for
-              Fireworks models on Foundry, hosting: foundry) and every feature containing "Fireworks"
+              fireworks-foundry candidates, or production / judge with model_format Fireworks) and every feature
+              containing "Fireworks"
+  baseten     same with the subscription feature Baseten.EnableDeploy (baseten-foundry, model_format Baseten)
   all         Marketplace terms (az term show) when a candidate has marketplace: { publisher, offer, plan },
-              otherwise "N/A (no Marketplace offer configured)"; API key present in Key Vault (WARN when it still
-              holds REPLACE_ME); endpoint reachability and auth: az rest --skip-authorization-header GET
-              <base_url>/models (the key is read from Key Vault, sent through a temporary 600 headers file and
-              never printed)
+              otherwise "N/A (no Marketplace offer configured)"; API key present in Key Vault (secret from
+              api_key_secret / auth.secret; WARN when it still holds REPLACE_ME); endpoint reachability and auth:
+              az rest --skip-authorization-header GET <base_url>/models (the key is read from Key Vault, sent
+              through a temporary 600 headers file and never printed) - external endpoints only
 Key Vault resolution: -Vault, env UMBRA_KEYVAULT_NAME, .umbra/outputs.json (Terraform), vault tagged umbra.
+Without a vault the key is taken from FIREWORKS_API_KEY / BASETEN_API_KEY / EXTERNAL_API_KEY.
 
 Parameters (kebab-case forms such as --provider / --vault are accepted through ./umbra.ps1)
-  -Provider <name>   fireworks | baseten | selfhosted (required)
+  -Provider <name>   fireworks | baseten | external (required)
   -Vault <name>      Key Vault holding the provider API keys
   -Config <file>     Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
   -Output <fmt>      table | json
@@ -43,7 +48,7 @@ Exit codes: 0 OK, 1 blocking problem, 2 az missing or not signed in
 if ($Help) { [Console]::Out.WriteLine($usage); exit 0 }
 if (-not $Provider) { Write-UmbraUsageError '-Provider is required'; exit 2 }
 $Provider = $Provider.ToLowerInvariant()
-if ($Provider -notin @('fireworks', 'baseten', 'selfhosted')) { Write-UmbraUsageError "unsupported provider '$Provider' (fireworks | baseten | selfhosted)"; exit 2 }
+if ($Provider -notin @('fireworks', 'baseten', 'external')) { Write-UmbraUsageError "unsupported provider '$Provider' (fireworks | baseten | external)"; exit 2 }
 
 Initialize-UmbraCommand -Command 'check provider' -Config $Config -Output $Output -NoColor:$NoColor
 if (-not (Import-UmbraConfig)) { exit (Complete-UmbraCommand) }
@@ -54,8 +59,8 @@ $direct = [System.Collections.Generic.List[int]]::new()
 $hosted = [System.Collections.Generic.List[int]]::new()
 $n = Get-UmbraCandidateCount
 for ($i = 0; $i -lt $n; $i++) {
-    if ((Get-UmbraCandidateValue $i 'type') -ne $Provider) { continue }
-    if (Test-UmbraCandidateFoundry $i) { $hosted.Add($i) } else { $direct.Add($i) }
+    if ((Get-UmbraCandidateProvider $i) -ne $Provider) { continue }
+    if (Test-UmbraCandidateProvisioned $i) { $hosted.Add($i) } else { $direct.Add($i) }
 }
 if ($direct.Count + $hosted.Count -eq 0) {
     Add-UmbraResult INFO provider 'candidates' "no $Provider candidate in the configuration"
@@ -64,30 +69,33 @@ if ($direct.Count + $hosted.Count -eq 0) {
 }
 
 # Azure resource provider / feature --------------------------------------------------------------------------------
-if ($Provider -eq 'fireworks') {
+if ($Provider -eq 'fireworks' -or $Provider -eq 'baseten') {
     $need = $hosted.Count -gt 0
+    $label = Get-UmbraProviderLabel $Provider; $feat = Get-UmbraProviderFeature $Provider
+    # production / judge deployed from a Fireworks / Baseten model also need the feature
+    foreach ($tg in (Get-UmbraFoundryTarget)) { if ($tg.Format.ToLowerInvariant() -eq $Provider) { $need = $true } }
     $ps = Invoke-UmbraAz @('provider', 'show', '-n', 'Microsoft.CognitiveServices', '--query', 'registrationState', '-o', 'json')
     if ($ps.Ok) {
         $st = ConvertTo-UmbraText $ps.Data
         if ($st -eq 'Registered') { Add-UmbraResult PASS provider 'azure provider' 'Microsoft.CognitiveServices Registered' }
-        elseif ($need) { Add-UmbraResult FAIL provider 'azure provider' "Microsoft.CognitiveServices $st - run: ./umbra.sh provider register --provider fireworks" }
+        elseif ($need) { Add-UmbraResult FAIL provider 'azure provider' "Microsoft.CognitiveServices $st - run: ./umbra.sh provider register --provider $Provider" }
         else { Add-UmbraResult WARN provider 'azure provider' "Microsoft.CognitiveServices $st" }
     } else {
         Add-UmbraResult WARN provider 'azure provider' "could not read Microsoft.CognitiveServices: $(Get-UmbraAzErrorSummary $ps)"
     }
-    $fs = Invoke-UmbraAz @('feature', 'show', '--namespace', 'Microsoft.CognitiveServices', '--name', 'Fireworks.EnableDeploy', '--query', 'properties.state', '-o', 'json')
+    $fs = Invoke-UmbraAz @('feature', 'show', '--namespace', 'Microsoft.CognitiveServices', '--name', $feat, '--query', 'properties.state', '-o', 'json')
     $st = if ($fs.Ok) { ConvertTo-UmbraText $fs.Data } else { 'NotRegistered' }
     if ($st -eq 'Registered') {
-        Add-UmbraResult PASS provider 'feature Fireworks.EnableDeploy' 'Registered'
+        Add-UmbraResult PASS provider "feature $feat" 'Registered'
     } elseif ($st -in @('Registering', 'Pending')) {
-        if ($need) { Add-UmbraResult WARN provider 'feature Fireworks.EnableDeploy' "$st - run: ./umbra.sh provider register --provider fireworks --wait" }
-        else { Add-UmbraResult INFO provider 'feature Fireworks.EnableDeploy' "$st (only needed for Fireworks models on Foundry)" }
+        if ($need) { Add-UmbraResult WARN provider "feature $feat" "$st - run: ./umbra.sh provider register --provider $Provider --wait" }
+        else { Add-UmbraResult INFO provider "feature $feat" "$st (only needed for $Provider-foundry candidates)" }
     } else {
-        if ($need) { Add-UmbraResult FAIL provider 'feature Fireworks.EnableDeploy' "$st - required for Fireworks models on Foundry (hosting: foundry): ./umbra.sh provider register --provider fireworks --wait" }
-        else { Add-UmbraResult INFO provider 'feature Fireworks.EnableDeploy' "$st (only needed for Fireworks models on Foundry, hosting: foundry)" }
+        if ($need) { Add-UmbraResult FAIL provider "feature $feat" "$st - required for $label models on Foundry ($Provider-foundry): ./umbra.sh provider register --provider $Provider --wait" }
+        else { Add-UmbraResult INFO provider "feature $feat" "$st (only needed for $Provider-foundry candidates)" }
     }
-    Add-UmbraTable 'Fireworks features (Microsoft.CognitiveServices)' @('Feature', 'State')
-    $fl = Invoke-UmbraAz @('feature', 'list', '--namespace', 'Microsoft.CognitiveServices', '--query', "[?contains(name, 'Fireworks')].[name, properties.state]", '-o', 'json')
+    Add-UmbraTable "$label features (Microsoft.CognitiveServices)" @('Feature', 'State')
+    $fl = Invoke-UmbraAz @('feature', 'list', '--namespace', 'Microsoft.CognitiveServices', '--query', "[?contains(name, '$label')].[name, properties.state]", '-o', 'json')
     if ($fl.Ok) {
         foreach ($row in (ConvertTo-UmbraRow $fl.Data)) { if (Get-UmbraCell $row 0) { Add-UmbraTableRow @((Get-UmbraCell $row 0), (Get-UmbraCell $row 1)) } }
     }
@@ -113,7 +121,7 @@ if (-not $anyMp) { Add-UmbraResult INFO provider 'marketplace' 'N/A (no Marketpl
 
 # Key Vault + endpoint -----------------------------------------------------------------------------------------------
 foreach ($i in $hosted) {
-    Add-UmbraResult INFO provider "endpoint $(Get-UmbraCandidateValue $i 'id')" "Fireworks on Foundry deployment $(Get-UmbraCandidateValue $i 'deployment_name') - checked by: ./umbra.sh check foundry"
+    Add-UmbraResult INFO provider "endpoint $(Get-UmbraCandidateValue $i 'id')" "$(Get-UmbraProviderLabel $Provider) on Foundry deployment $(Get-UmbraCandidateValue $i 'deployment_name') - checked by: ./umbra.sh check foundry"
 }
 if ($direct.Count -eq 0) { exit (Complete-UmbraCommand) }
 
@@ -134,7 +142,8 @@ foreach ($i in $direct) {
         Add-UmbraResult INFO provider "secret $id" 'no authentication configured (auth: none)'
         $header = 'none'
     } elseif (-not $secret) {
-        Add-UmbraResult WARN provider "secret $id" 'no api_key_secret / auth.secret configured'
+        Add-UmbraResult INFO provider "secret $id" 'no authentication configured (auth: none)'
+        $header = 'none'
     } elseif ($vaultInfo) {
         $s = Get-UmbraSecret -Vault $vaultInfo.Name -Name $secret
         switch ($s.Status) {

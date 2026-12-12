@@ -1,0 +1,122 @@
+<fragment>
+	<!--
+	  UMBRA policy fragment: umbra-shadow-capture        (INBOUND of the UMBRA API, or of your existing LLM API)
+	  Place it BEFORE any policy that rewrites the request body.
+
+	  1. Reads the request body without consuming it (preserveContent) - the production call is unchanged.
+	  2. Correlation id = x-umbra-correlation-id header when supplied, else the APIM request id.
+	  3. Decides whether this call is mirrored: master switch, operation filter, x-umbra-skip / x-umbra-force
+	     headers (reference names x-shadow-skip / x-shadow-force are honoured too), sampling percentage.
+	  4. Builds a provider-neutral copy of the body (drops OpenAI/Azure-only fields, developer->system,
+	     max_completion_tokens->max_tokens) and optionally redacts PII.
+	  5. Mode "eventhub" (default): nothing else happens here; the outbound fragment logs the pair to Event Hubs
+	     and the Shadow Dispatcher fans out asynchronously.
+	     Mode "apim-fanout": one fire-and-forget send-one-way-request per candidate is rendered by Terraform
+	     in place of the CANDIDATE_CALLS placeholder below (reference-repo behaviour).
+	  The client never waits for, nor sees, any shadow activity.
+	-->
+	<set-variable name="umbraReqBody" value="@(context.Request.Body != null ? context.Request.Body.As<string>(preserveContent: true) : "")" />
+	<set-variable name="umbraCorrelationId" value="@(context.Request.Headers.GetValueOrDefault("x-umbra-correlation-id", context.RequestId.ToString()))" />
+	<set-variable name="umbraKind" value="@(context.Request.Headers.GetValueOrDefault("x-umbra-kind", context.Request.Headers.GetValueOrDefault("x-llm-trace-kind", "production")))" />
+	<set-variable name="umbraCaseId" value="@(context.Request.Headers.GetValueOrDefault("x-umbra-case-id", context.Request.Headers.GetValueOrDefault("x-eval-item-id", "")))" />
+	<set-variable name="umbraIsStream" value="@{
+		try {
+			var b = JObject.Parse(context.Variables.GetValueOrDefault<string>("umbraReqBody", "{}"));
+			return ((bool?)b["stream"]) ?? false;
+		} catch { return false; }
+	}" />
+	<set-variable name="umbraModel" value="@{
+		var d = context.Request.MatchedParameters.GetValueOrDefault("deployment-id", "");
+		if (!string.IsNullOrEmpty(d)) { return d; }
+		try {
+			var m = (string)JObject.Parse(context.Variables.GetValueOrDefault<string>("umbraReqBody", "{}"))["model"];
+			return string.IsNullOrEmpty(m) ? "{{umbra-production-deployment}}" : m;
+		} catch { return "{{umbra-production-deployment}}"; }
+	}" />
+	<set-variable name="umbraShadow" value="@{
+		var kind = context.Variables.GetValueOrDefault<string>("umbraKind", "production");
+		if (kind != "production" && kind != "primary") { return false; }
+		if ("{{umbra-shadow-enabled}}".ToLower() != "true") { return false; }
+		var path = context.Request.Url.Path.ToLower();
+		var ops = "{{umbra-include-operations}}".ToLower().Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+		var opMatch = false;
+		foreach (var op in ops) { if (path.EndsWith(op.Trim())) { opMatch = true; } }
+		if (!opMatch) { return false; }
+		var skip = context.Request.Headers.GetValueOrDefault("x-umbra-skip", context.Request.Headers.GetValueOrDefault("x-shadow-skip", "")).ToLower();
+		if (skip == "true" || skip == "1") { return false; }
+		var force = context.Request.Headers.GetValueOrDefault("x-umbra-force", context.Request.Headers.GetValueOrDefault("x-shadow-force", "")).ToLower();
+		if (force == "true" || force == "1") { return true; }
+		double rate = (double)JToken.Parse("{{umbra-sampling-percent}}");
+		return rate > new Random(Guid.NewGuid().GetHashCode()).NextDouble() * 100.0;
+	}" />
+	<choose>
+		<when condition="@(context.Variables.GetValueOrDefault<bool>("umbraShadow", false) && context.Variables.GetValueOrDefault<string>("umbraReqBody", "").Length > 0)">
+			<!-- Provider-neutral body: drop streaming and OpenAI/Azure-only parameters (same list as the reference repo) -->
+			<set-variable name="umbraShadowBody" value="@{
+				try {
+					var b = JObject.Parse(context.Variables.GetValueOrDefault<string>("umbraReqBody"));
+					if (b["messages"] == null) { return ""; }
+					var drop = new string[] { "stream", "stream_options", "store", "metadata", "service_tier", "prediction",
+						"modalities", "audio", "data_sources", "user_security_context", "reasoning_effort", "verbosity",
+						"prompt_cache_key", "safety_identifier", "web_search_options", "logit_bias" };
+					foreach (var p in drop) { b.Remove(p); }
+					if (b["max_completion_tokens"] != null) {
+						if (b["max_tokens"] == null) { b["max_tokens"] = b["max_completion_tokens"]; }
+						b.Remove("max_completion_tokens");
+					}
+					foreach (var m in b["messages"].Children<JObject>()) {
+						if ((string)m["role"] == "developer") { m["role"] = "system"; }
+					}
+					var s = b.ToString(Newtonsoft.Json.Formatting.None);
+					if ("{{umbra-redact-pii}}".ToLower() == "true") {
+						s = System.Text.RegularExpressions.Regex.Replace(s, @"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", "[EMAIL]");
+						s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(?:\d[ -]?){13,19}\b", "[CARD]");
+						s = System.Text.RegularExpressions.Regex.Replace(s, @"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}\b", "[IBAN]");
+						s = System.Text.RegularExpressions.Regex.Replace(s, @"\+?\d[\d ().-]{7,}\d", "[PHONE]");
+					}
+					return s;
+				} catch { return ""; }
+			}" />
+			<choose>
+				<when condition="@(context.Variables.GetValueOrDefault<string>("umbraShadowBody", "").Length > 0)">
+					<!-- UMBRA apim-fanout: shadow copy -> foundry-mini (foundry) -->
+					<send-one-way-request mode="new" timeout="120">
+						<set-url>{{umbra-gateway-url}}/umbra/openai-candidates/foundry-mini/chat/completions</set-url>
+						<set-method>POST</set-method>
+						<set-header name="Content-Type" exists-action="override">
+							<value>application/json</value>
+						</set-header>
+						<set-header name="api-key" exists-action="override">
+							<value>{{umbra-shadow-subscription-key}}</value>
+						</set-header>
+						<set-header name="x-umbra-kind" exists-action="override">
+							<value>candidate</value>
+						</set-header>
+						<set-header name="x-umbra-correlation-id" exists-action="override">
+							<value>@(context.Variables.GetValueOrDefault<string>("umbraCorrelationId"))</value>
+						</set-header>
+						<set-header name="x-umbra-case-id" exists-action="override">
+							<value>@(context.Variables.GetValueOrDefault<string>("umbraCaseId", ""))</value>
+						</set-header>
+						<set-header name="x-umbra-candidate-id" exists-action="override">
+							<value>foundry-mini</value>
+						</set-header>
+						<set-header name="x-umbra-provider-type" exists-action="override">
+							<value>foundry</value>
+						</set-header>
+						<set-body>@{
+							var b = JObject.Parse(context.Variables.GetValueOrDefault<string>("umbraShadowBody"));
+							b["model"] = "gpt-4.1-mini";
+							var extra = JObject.Parse(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String("e30=")));
+							foreach (var p in extra.Properties()) { b[p.Name] = p.Value; }
+							int floor = 0;
+							var mt = (int?)b["max_tokens"];
+							if (floor > 0 && (mt == null || floor > mt.Value)) { b["max_tokens"] = floor; }
+							return b.ToString(Newtonsoft.Json.Formatting.None);
+						}</set-body>
+					</send-one-way-request>
+				</when>
+			</choose>
+		</when>
+	</choose>
+</fragment>

@@ -10,13 +10,19 @@ variable "type" {
 }
 
 variable "account_name" {
-  description = "Existing Foundry / Azure OpenAI account name (type foundry)."
+  description = "Foundry / Azure OpenAI account name (type foundry)."
   type        = string
   default     = null
 }
 
-variable "account_resource_group" {
-  description = "Resource group of the existing account (type foundry)."
+variable "account_id" {
+  description = "Resource id of the Foundry account (type foundry)."
+  type        = string
+  default     = null
+}
+
+variable "account_endpoint" {
+  description = "Endpoint of the Foundry account, e.g. https://<name>.cognitiveservices.azure.com/ (type foundry)."
   type        = string
   default     = null
 }

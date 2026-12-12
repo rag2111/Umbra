@@ -45,7 +45,7 @@ public class DryRunTests
         Assert.Equal(0.01, Models[Models.Count - 1].Profile.ErrorRate);
         Assert.Equal("gpt-4o", Models[0].Model);
         Assert.Equal("accounts/fireworks/models/llama-v3p3-70b-instruct", Models[2].Model);
-        Assert.Equal("selfhosted", Models[4].ProviderType);
+        Assert.Equal("external", Models[4].ProviderType);
     }
 
     [Fact]

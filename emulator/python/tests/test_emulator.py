@@ -125,7 +125,7 @@ class YamlTests(unittest.TestCase):
 
     def test_example_config(self):
         mini = yamlmini.loads((ROOT / "config" / "umbra.config.example.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(len(mini["candidates"]), 4)
+        self.assertEqual(len(mini["candidates"]), 7)
         self.assertEqual(mini["evaluation"]["monthly_requests"], "auto")
 
 

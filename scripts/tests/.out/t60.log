@@ -1,0 +1,5 @@
+PASS  candidates   add                            candidate 'bt-new' (baseten-foundry) added to /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/cand.yaml
+WARN  candidates   pricing                        no price given - 'bt-new' is reported as unpriced (use --input-price/--output-price or --per-hour)
+INFO  candidates   next steps                     ./umbra.sh check foundry ; ./umbra.sh candidates test --id bt-new ; ./umbra.sh deploy
+
+Summary: 1 PASS, 1 WARN, 0 FAIL, 1 INFO

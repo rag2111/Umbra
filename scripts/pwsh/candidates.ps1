@@ -4,7 +4,7 @@
     umbra candidates list|add|remove|test - manage candidates in the configuration (comment-preserving text edits)
     and send a test chat completion (PowerShell twin of scripts/bash/candidates.sh).
 .EXAMPLE
-    ./umbra.ps1 candidates add -Id fw-qwen -Type fireworks -Model accounts/fireworks/models/qwen3-235b-a22b -InputPrice 0.22 -OutputPrice 0.88
+    ./umbra.ps1 candidates add -Id fw-qwen -Type external -Model accounts/fireworks/models/qwen3-235b-a22b -BaseUrl https://api.fireworks.ai/inference/v1 -InputPrice 0.22 -OutputPrice 0.88
 .EXAMPLE
     ./umbra.ps1 candidates test -Id foundry-mini -Prompt "Say hi"
 #>
@@ -22,8 +22,9 @@ param(
     [string]$InputPrice = '',
     [string]$OutputPrice = '',
     [string]$PerHour = '',
-    [string]$Hosting = '',
-    [switch]$Create,
+    [switch]$NoCreate,
+    [string]$Project = '',
+    [string]$Location = '',
     [string]$ModelName = '',
     [string]$ModelVersion = '',
     [string]$ModelFormat = '',
@@ -44,35 +45,38 @@ Import-Module (Join-Path $PSScriptRoot 'lib/Common.psm1') -Force
 
 $usage = @'
 Usage: ./umbra.ps1 candidates list   [-Config <file>] [-Output table|json]
-       ./umbra.ps1 candidates add    -Id <id> -Type foundry|fireworks|baseten|selfhosted [options]
+       ./umbra.ps1 candidates add    -Id <id> -Type foundry|fireworks-foundry|baseten-foundry|custom-foundry|external [options]
        ./umbra.ps1 candidates remove -Id <id>
        ./umbra.ps1 candidates test   -Id <id> [-Prompt "..."] [-MaxTokens 64] [-Vault <name>]
 
 list     Table of candidates: id, type, model / deployment, enabled, pricing.
 add      Appends a candidate block at the end of the candidates list (comments are preserved; fails when the
          id already exists). Options:
-           -Model <name>             Provider model id (fireworks / baseten / selfhosted)
-           -BaseUrl <url>            OpenAI-compatible base URL (default per provider for fireworks / baseten)
-           -Deployment <name>        Foundry deployment name (foundry, fireworks with -Hosting foundry)
+           -Model <name>             Endpoint model id (external; custom-foundry with -BaseUrl)
+           -BaseUrl <url>            OpenAI-compatible base URL (external; custom-foundry managed compute endpoint)
+           -Deployment <name>        Foundry deployment name (foundry / fireworks-foundry / baseten-foundry;
+                                     custom-foundry existing deployment)
            -Account <name>           Foundry account (default production.foundry_account_name)
            -AccountRg <rg>           Foundry account resource group (default production.foundry_resource_group)
-           -ApiKeySecret <name>      Key Vault secret with the API key (default <type>-api-key)
+           -Project <name>           Foundry project (default production.project_name)
+           -Location <region>        Region for resources deploy creates (default production.location / umbra.location)
+           -ApiKeySecret <name>      Key Vault secret with the API key (external / custom-foundry endpoint;
+                                     default <id>-api-key)
            -InputPrice <n>           Price per 1M input tokens
            -OutputPrice <n>          Price per 1M output tokens
            -PerHour <n>              Fixed hosting cost per hour (instead of token prices)
-           -Hosting direct|foundry   Fireworks hosting (foundry = Fireworks model deployed on Foundry)
-           -Create                   Let Terraform create the Foundry deployment (needs quota)
-           -ModelName <name>         Catalog model name (foundry; default = deployment)
-           -ModelVersion <v>         Catalog model version (with -Create)
-           -ModelFormat <f>          Catalog model format (with -Create; OpenAI, Fireworks, ...)
-           -Sku <sku>                Deployment SKU (with -Create; default GlobalStandard)
-           -Capacity <n>             Capacity in thousands of TPM or PTU (with -Create)
+           -NoCreate                 create: false - account, project and deployment must already exist
+           -ModelName <name>         Catalog model name (Foundry types; default = -Model, else the deployment)
+           -ModelVersion <v>         Catalog model version (used when deploy creates the deployment)
+           -ModelFormat <f>          Catalog model format (default OpenAI | Fireworks | Baseten per type)
+           -Sku <sku>                Deployment SKU (default GlobalStandard)
+           -Capacity <n>             Capacity in thousands of TPM or PTU (default 50)
            -Disabled                 Add the candidate with enabled: false
 remove   Removes the candidate block (and the comment lines attached to it). The last candidate cannot be removed.
 test     Sends one chat completion and prints status, latency (ms), tokens, cost estimate and the first 200
          characters of the answer (Foundry: az rest --resource https://cognitiveservices.azure.com; others:
          az rest --skip-authorization-header with the key from Key Vault or FIREWORKS_API_KEY / BASETEN_API_KEY /
-         SELFHOSTED_API_KEY, passed through a temporary 600 headers file).
+         EXTERNAL_API_KEY by provider family, passed through a temporary 600 headers file).
 
 Kebab-case forms (--id, --type, --base-url, --input-price, ...) are accepted through ./umbra.ps1.
 Common parameters: -Config <file>, -Output table|json, -NoColor, -Help
@@ -82,7 +86,7 @@ if ($Help) { [Console]::Out.WriteLine($usage); exit 0 }
 if (-not $Action) { Write-UmbraUsageError 'an action is required: list | add | remove | test'; exit 2 }
 $Action = $Action.ToLowerInvariant()
 if ($Action -notin @('list', 'add', 'remove', 'test')) { Write-UmbraUsageError "unknown action '$Action' (list | add | remove | test)"; exit 2 }
-$Type = $Type.ToLowerInvariant(); $Hosting = $Hosting.ToLowerInvariant()
+$Type = $Type.ToLowerInvariant()
 
 function ConvertTo-YamlScalar {
     param([string]$Value)
@@ -131,7 +135,6 @@ function Invoke-List {
     Add-UmbraTable "Candidates ($(Get-UmbraConfigPath))" @('ID', 'Type', 'Model / deployment', 'Enabled', 'Pricing')
     for ($i = 0; $i -lt $n; $i++) {
         $t = Get-UmbraCandidateValue $i 'type'
-        if ($t -eq 'fireworks' -and (Get-UmbraCandidateValue $i 'hosting' 'direct') -eq 'foundry') { $t = 'fireworks (foundry)' }
         Add-UmbraTableRow @((Get-UmbraCandidateValue $i 'id'), $t, (Get-UmbraCandidateModel $i), (Get-UmbraConfigBool "candidates.$i.enabled" 'true'), (Get-UmbraPricingLabel "candidates.$i"))
     }
     Add-UmbraResult INFO candidates 'list' "$n candidate(s); production: $(Get-UmbraConfigValue 'production.deployment_name') ($(Get-UmbraPricingLabel 'production'))"
@@ -140,23 +143,31 @@ function Invoke-List {
 function Invoke-Add {
     if (-not $Id) { Write-UmbraUsageError '--id is required'; return 2 }
     if (-not $Type) { Write-UmbraUsageError '--type is required'; return 2 }
-    if ($Type -notin @('foundry', 'fireworks', 'baseten', 'selfhosted')) { Write-UmbraUsageError '--type must be foundry, fireworks, baseten or selfhosted'; return 2 }
+    $types = Get-UmbraCandidateTypeList
+    if ($types -cnotcontains $Type) { Write-UmbraUsageError "--type must be one of: $([string]::Join(' ', $types))"; return 2 }
     if ($Id -cnotmatch '^[a-z0-9][a-z0-9-]{0,39}$') { Write-UmbraUsageError "--id must be 1-40 lowercase letters, digits or '-'"; return 2 }
-    if ($Hosting -and $Hosting -notin @('direct', 'foundry')) { Write-UmbraUsageError '--hosting must be direct or foundry'; return 2 }
     foreach ($v in @($InputPrice, $OutputPrice, $PerHour, $Capacity)) {
         if ($v -and -not (Test-UmbraNumber $v)) { Write-UmbraUsageError "prices and capacity must be numbers (got '$v')"; return 2 }
     }
-    $foundry = ($Type -eq 'foundry' -or ($Type -eq 'fireworks' -and $Hosting -eq 'foundry'))
+    # mode: provisioned (Foundry deployment deploy may create) | deployment (existing custom-foundry) | endpoint
+    $mode = 'endpoint'
+    if ((Get-UmbraProvisionedTypeList) -ccontains $Type) { $mode = 'provisioned' }
+    elseif ($Type -ceq 'custom-foundry' -and -not $BaseUrl) { $mode = 'deployment' }
     $url = $BaseUrl
-    if ($foundry) {
-        if (-not $Deployment) { $h = if ($Hosting) { " (hosting $Hosting)" } else { '' }; Write-UmbraUsageError "--deployment is required for $Type$h candidates"; return 2 }
+    if ($mode -ne 'endpoint') {
+        if (-not $Deployment) {
+            $alt = if ($url) { ' (or --base-url + --model for custom-foundry)' } else { '' }
+            Write-UmbraUsageError "--deployment is required for $Type candidates$alt"; return 2
+        }
     } else {
-        if (-not $Model) { Write-UmbraUsageError "--model is required for $Type candidates"; return 2 }
-        if (-not $url) { $url = Get-UmbraProviderBaseUrl $Type }
+        if (-not $Model) { Write-UmbraUsageError "--model is required for $Type candidates with --base-url"; return 2 }
         if (-not $url) { Write-UmbraUsageError "--base-url is required for $Type candidates"; return 2 }
-        if ($url -notmatch '^https?://') { Write-UmbraUsageError '--base-url must start with http:// or https://'; return 2 }
+        if ($url -cnotmatch '^https?://') { Write-UmbraUsageError '--base-url must start with http:// or https://'; return 2 }
     }
-    if ($Create -and -not $foundry) { Write-UmbraUsageError '--create only applies to Foundry deployments'; return 2 }
+    if ($mode -ne 'provisioned' -and ($NoCreate -or $Project -or $Location -or $ModelVersion -or $ModelFormat -or $Sku -or $Capacity)) {
+        Write-UmbraUsageError '--no-create, --project, --location, --model-version/format, --sku and --capacity only apply to foundry / fireworks-foundry / baseten-foundry'; return 2
+    }
+    if ($mode -eq 'endpoint' -and ($Account -or $AccountRg)) { Write-UmbraUsageError "--account / --account-rg do not apply to $Type candidates with --base-url"; return 2 }
 
     if (-not (Import-UmbraConfig)) { return -1 }
     if ((Find-UmbraCandidate $Id) -ge 0) {
@@ -175,30 +186,27 @@ function Invoke-Add {
     $b.Add("$ind- id: $Id")
     $b.Add("${k}type: $Type")
     if ($Disabled) { $b.Add("${k}enabled: false") }
-    if ($Type -eq 'fireworks' -and $Hosting) { $b.Add("${k}hosting: $Hosting") }
-    if ($foundry) {
-        if ($Account) { $b.Add("${k}foundry_account_name: $(ConvertTo-YamlScalar $Account)") }
+    if ($mode -ne 'endpoint') {
         if ($AccountRg) { $b.Add("${k}foundry_resource_group: $(ConvertTo-YamlScalar $AccountRg)") }
+        if ($Account) { $b.Add("${k}foundry_account_name: $(ConvertTo-YamlScalar $Account)") }
+        if ($Project) { $b.Add("${k}project_name: $(ConvertTo-YamlScalar $Project)") }
+        if ($Location) { $b.Add("${k}location: $(ConvertTo-YamlScalar $Location)") }
         $b.Add("${k}deployment_name: $(ConvertTo-YamlScalar $Deployment)")
-        $mn = if ($ModelName) { $ModelName } elseif ($Model) { $Model } else { $Deployment }
-        $b.Add("${k}model_name: $(ConvertTo-YamlScalar $mn)")
-        if ($Create) {
-            $b.Add("${k}create: true")
+        if ($mode -eq 'provisioned') {
+            $mn = if ($ModelName) { $ModelName } elseif ($Model) { $Model } else { $Deployment }
+            $b.Add("${k}model_name: $(ConvertTo-YamlScalar $mn)")
+            if ($NoCreate) { $b.Add("${k}create: false") }
             if ($ModelFormat) { $b.Add("${k}model_format: $(ConvertTo-YamlScalar $ModelFormat)") }
             if ($ModelVersion) { $b.Add("${k}model_version: `"$ModelVersion`"") }
-            $skuText = if ($Sku) { $Sku } else { 'GlobalStandard' }
-            $b.Add("${k}sku: $skuText")
+            if ($Sku) { $b.Add("${k}sku: $Sku") }
             if ($Capacity) { $b.Add("${k}capacity: $Capacity") }
+        } elseif ($ModelName) {
+            $b.Add("${k}model_name: $(ConvertTo-YamlScalar $ModelName)")
         }
     } else {
         $b.Add("${k}model: $(ConvertTo-YamlScalar $Model)")
         $b.Add("${k}base_url: $(ConvertTo-YamlScalar $url)")
-        if ($Type -eq 'selfhosted') {
-            if ($ApiKeySecret) { $b.Add("${k}auth: { header: Authorization, secret: $(ConvertTo-YamlScalar $ApiKeySecret), prefix: `"Bearer `" }") }
-        } else {
-            $sec = if ($ApiKeySecret) { $ApiKeySecret } else { "$Type-api-key" }
-            $b.Add("${k}api_key_secret: $(ConvertTo-YamlScalar $sec)")
-        }
+        if ($ApiKeySecret) { $b.Add("${k}api_key_secret: $(ConvertTo-YamlScalar $ApiKeySecret)") }
     }
     if ($PerHour) {
         $b.Add("${k}pricing: { per_hour: $PerHour }")
@@ -221,8 +229,10 @@ function Invoke-Add {
     if (-not $PerHour -and -not $InputPrice -and -not $OutputPrice) {
         Add-UmbraResult WARN candidates 'pricing' "no price given - '$Id' is reported as unpriced (use --input-price/--output-price or --per-hour)"
     }
-    if (-not $foundry) {
-        Add-UmbraResult INFO candidates 'next steps' "./umbra.sh provider register --provider $Type ; ./umbra.sh candidates test --id $Id ; ./umbra.sh deploy"
+    if ($mode -eq 'endpoint') {
+        $fam = Get-UmbraCandidateProvider (Find-UmbraCandidate $Id)
+        if ($fam -eq 'foundry') { $fam = 'external' }
+        Add-UmbraResult INFO candidates 'next steps' "./umbra.sh provider register --provider $fam ; ./umbra.sh candidates test --id $Id ; ./umbra.sh deploy"
     } else {
         Add-UmbraResult INFO candidates 'next steps' "./umbra.sh check foundry ; ./umbra.sh candidates test --id $Id ; ./umbra.sh deploy"
     }
@@ -308,7 +318,8 @@ function Invoke-Test {
         $key = ''
         $secret = Get-UmbraCandidateSecret $i; $header = Get-UmbraCandidateAuthHeader $i; $prefix = Get-UmbraCandidateAuthPrefix $i
         $authMode = if ((Get-UmbraConfigKind "candidates.$i.auth") -eq 'map') { '' } else { Get-UmbraCandidateValue $i 'auth' }
-        $envName = Get-UmbraProviderKeyEnv $type
+        $envName = Get-UmbraProviderKeyEnv (Get-UmbraCandidateProvider $i)
+        if (-not $envName) { $envName = 'EXTERNAL_API_KEY' }
         if ($authMode -eq 'none') { $header = 'none' }
         if ($header.ToLowerInvariant() -ne 'none') {
             $key = Get-UmbraEnvValue $envName
@@ -321,12 +332,12 @@ function Invoke-Test {
             }
             if (-not $key) {
                 $secretText = if ($secret) { $secret } else { '?' }
-                Add-UmbraResult FAIL candidates "test $Id" "no usable API key (Key Vault secret $secretText or `$$envName) - run: ./umbra.sh provider register --provider $type"
+                Add-UmbraResult FAIL candidates "test $Id" "no usable API key (Key Vault secret $secretText or `$$envName) - run: ./umbra.sh provider register --provider $($envName.Split('_')[0].ToLowerInvariant())"
                 Remove-Item -LiteralPath $bf -Force -ErrorAction SilentlyContinue
                 return -1
             }
         }
-        $url = (Get-UmbraCandidateValue $i 'base_url' (Get-UmbraProviderBaseUrl $type)).TrimEnd('/') + '/chat/completions'
+        $url = (Get-UmbraCandidateValue $i 'base_url').TrimEnd('/') + '/chat/completions'
         $sw.Start()
         $r = Invoke-UmbraRestExternal -Method post -Url $url -HeaderName $header -HeaderValue "$prefix$key" -Arguments @('--body', "@$bf", '-o', 'json')
         $sw.Stop()

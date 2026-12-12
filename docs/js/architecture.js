@@ -1,7 +1,7 @@
 /* UMBRA architecture page — animated, accessible flow diagram (SVG + vanilla JS).
    Packets travel client -> APIM -> production -> client while shadow copies branch to
    Event Hub -> dispatcher -> each candidate -> results store -> evaluator -> scoreboard.
-   Hover / click / keyboard focus on a component shows its description in the side panel.
+   Hover / click / keyboard focus on a component shows its description in a popover card next to it.
    Controls: play/pause, previous/next step (with caption), speed, reset.
    prefers-reduced-motion: no moving packets and no autoplay — static highlights with step-through only. */
 (function () {
@@ -33,54 +33,58 @@
       kind: "Gateway · Terraform module apim",
       text: "Fronts the production deployment. The inbound fragment umbra-shadow-capture samples the call and builds a provider-neutral copy of the body; the outbound fragment umbra-capture-log sends request + response to Event Hubs with log-to-eventhub (asynchronous).",
       items: ["<code>apim.mode: new | existing</code> — existing only gets UMBRA objects", "Named values: <code>umbra-shadow-enabled</code>, <code>umbra-sampling-percent</code>, <code>umbra-redact-pii</code>, <code>umbra-max-body-chars</code>", "Managed identity to Foundry (keyless)", "Optional PII redaction before capture"] },
-    { id: "prod", x: 640, y: 105, w: 190, h: 72, title: "Production model", sub: "Foundry deployment", icon: "prod",
-      kind: "Your model · module production_backend",
-      text: "The model your users get answers from (for example gpt-4o). UMBRA only looks it up — it is never modified or recreated. production.type: external supports any OpenAI-compatible endpoint.",
-      items: ["<code>production.deployment_name</code>, <code>model_name</code>, <code>pricing</code>", "Called with the APIM managed identity (Cognitive Services User)", "Its answer is the reference for pairwise comparison"] },
+    { id: "prod", x: 640, y: 105, w: 200, h: 72, title: "Production model", sub: "Microsoft Foundry", icon: "prod",
+      kind: "Your model · foundry.tf + module production_backend",
+      text: "The model your users get answers from (for example gpt-4o) on a Microsoft Foundry account. deploy reuses the resource group, account, project and deployment when they exist — never modifying them — and creates the missing ones exactly as configured (create: true). production.type: external supports any OpenAI-compatible endpoint.",
+      items: ["<code>production.foundry_resource_group</code>, <code>foundry_account_name</code>, <code>project_name</code>, <code>deployment_name</code>, <code>model_name</code>", "Called with the APIM managed identity (Cognitive Services User)", "Official price: <code>./umbra.sh pricing update</code>", "Its answer is the reference for pairwise comparison"] },
     { id: "eventhub", x: 360, y: 385, w: 180, h: 72, title: "Event Hub", sub: "umbra-requests", icon: "eventhub",
       kind: "Capture transport · module capture",
       text: "Receives one umbra-request/v1 JSON record per sampled production call (request body, production answer, usage, latency, status). Partition key = correlation id. APIM caps Event Hubs messages at 200 KB, so bodies are truncated to apim.shadow.max_body_chars.",
       items: ["<code>capture.sink: eventhub</code> (default)", "<code>capture.event_hub: { sku, partitions, name }</code>", "<code>capture.retention_days</code>"] },
-    { id: "dispatcher", x: 620, y: 385, w: 180, h: 72, title: "Shadow Dispatcher", sub: "Function · ACA Job", icon: "dispatcher",
+    { id: "dispatcher", x: 628, y: 385, w: 212, h: 72, title: "Shadow Dispatcher", sub: "Function · ACA Job", icon: "dispatcher",
       kind: "Fan-out service · module dispatcher",
       text: "Triggered by Event Hubs. Replays each mirrored request to every enabled candidate in parallel with per-call timeouts, retries (honouring Retry-After), per-provider concurrency limits and optional streaming to measure time-to-first-token.",
       items: ["<code>dispatcher.hosting: function | containerapp_job</code>", "Azure Functions Flex Consumption or a KEDA-scaled Container Apps Job", "Applies <code>drop_params</code>, <code>request_overrides</code>, <code>min_max_tokens</code>", "Secrets from Key Vault via managed identity"] },
-    { id: "cand-foundry", x: 870, y: 245, w: 170, h: 54, title: "Foundry", sub: "gpt-4.1-mini · MI", dot: "#972EFB", candidate: true,
-      kind: "Candidate · type foundry",
-      text: "Any Azure AI Foundry / Azure OpenAI deployment, including Fireworks models on Foundry. Called keyless with managed identity; Terraform can create the deployment (create: true) if you have quota.",
-      items: ["<code>type: foundry</code>, <code>deployment_name</code>", "<code>create</code>, <code>sku</code>, <code>capacity</code>, <code>model_format</code>", "Check quota: <code>./umbra.sh check quota --region &lt;r&gt;</code>"] },
-    { id: "cand-fireworks", x: 870, y: 315, w: 170, h: 54, title: "Fireworks", sub: "Llama 3.3 70B", dot: "#4B48FC", candidate: true,
-      kind: "Candidate · type fireworks",
-      text: "Fireworks AI open-weight models, either through the direct OpenAI-compatible API (hosting: direct) or as Fireworks models on Foundry (hosting: foundry, needs the Fireworks.EnableDeploy feature).",
-      items: ["<code>model: accounts/fireworks/models/…</code>", "<code>api_key_secret</code> → Key Vault", "Prompts leave Azure — get approval"] },
-    { id: "cand-baseten", x: 870, y: 385, w: 170, h: 54, title: "Baseten", sub: "Model APIs / dedicated", dot: "#6A5DFB", candidate: true,
-      kind: "Candidate · type baseten",
-      text: "Baseten Model APIs (shared, per-token) or a dedicated deployment (per-hour). Both expose an OpenAI-compatible /v1/chat/completions.",
-      items: ["<code>base_url: https://inference.baseten.co/v1</code>", "Dedicated: <code>https://model-&lt;id&gt;.api.baseten.co/environments/production/sync/v1</code>"] },
-    { id: "cand-selfhosted", x: 870, y: 455, w: 170, h: 54, title: "Self-hosted", sub: "vLLM · TGI · Ollama", dot: "#1AE9FC", candidate: true,
-      kind: "Candidate · type selfhosted",
-      text: "Any OpenAI-compatible server you run: vLLM, TGI, Ollama on AKS, Container Apps, VMs or on-premises. Configurable auth header and fixed per-hour pricing.",
-      items: ["<code>auth: { header, secret, prefix }</code> or <code>auth: none</code>", "<code>pricing: { per_hour }</code> → × 730 h / month"] },
-    { id: "cand-more", x: 870, y: 525, w: 170, h: 54, title: "+ N more", sub: "any OpenAI-compatible", dot: "#9AA3D6", candidate: true,
-      kind: "Candidates · unlimited",
-      text: "Add as many candidates as you like, of any mix of types. Each one is called with the same provider-neutral request and scored independently.",
-      items: ["<code>./umbra.sh candidates add|remove|list|test</code>", "<code>enabled: false</code> keeps a candidate in config without calling it"] },
-    { id: "results", x: 1090, y: 385, w: 160, h: 72, title: "Results store", sub: "Blob · Cosmos · Table", icon: "results",
+    { id: "cand-foundry", x: 870, y: 268, w: 200, h: 50, title: "Foundry models", sub: "foundry · gpt-4.1-mini", dot: "#972EFB", candidate: true,
+      kind: "Candidate · type foundry · Microsoft Foundry",
+      text: "A Foundry catalog model (OpenAI, Microsoft, Mistral, Meta, DeepSeek…) deployed on a Foundry account and called keyless with managed identity. deploy reuses the resource group, account, project and deployment or creates the missing ones (create: true, default); each defaults to the production one.",
+      items: ["<code>deployment_name</code>, <code>model_name</code>; optional <code>foundry_resource_group</code>, <code>foundry_account_name</code>, <code>project_name</code>, <code>location</code>", "Quota: <code>./umbra.sh check quota</code> · price: <code>./umbra.sh pricing update</code>"] },
+    { id: "cand-fw-foundry", x: 870, y: 326, w: 200, h: 50, title: "Fireworks on Foundry", sub: "fireworks-foundry · FW-*", dot: "#4B48FC", candidate: true,
+      kind: "Candidate · type fireworks-foundry · Microsoft Foundry",
+      text: "Fireworks open-weight models from the Foundry catalog (FW-*, format Fireworks), deployed on your Foundry account, billed through Azure and called keyless like any Foundry model. Provisioned like a foundry candidate.",
+      items: ["Feature <code>Fireworks.EnableDeploy</code> — checked by preflight and deploy; <code>./umbra.sh provider register --provider fireworks --wait</code>", "Excluded from the EU Data Boundary"] },
+    { id: "cand-bt-foundry", x: 870, y: 384, w: 200, h: 50, title: "Baseten on Foundry", sub: "baseten-foundry · B10-*", dot: "#6A5DFB", candidate: true,
+      kind: "Candidate · type baseten-foundry · Microsoft Foundry",
+      text: "Baseten models from the Foundry catalog (B10-*, format Baseten), deployed on your Foundry account, billed through Azure and called keyless. Provisioned like a foundry candidate; Baseten processes the data outside Microsoft facilities.",
+      items: ["Feature <code>Baseten.EnableDeploy</code> — checked by preflight and deploy; <code>./umbra.sh provider register --provider baseten --wait</code>", "Global Standard or Data Zone Standard (US)"] },
+    { id: "cand-custom", x: 870, y: 442, w: 200, h: 50, title: "Custom models", sub: "custom-foundry · fine-tuned", dot: "#C49BFF", candidate: true,
+      kind: "Candidate · type custom-foundry · Microsoft Foundry",
+      text: "A fine-tuned or self-hosted model already running in Foundry: an existing deployment on a Foundry account, or a model on Foundry managed compute. UMBRA only references it — it is never created or changed.",
+      items: ["Deployment: <code>deployment_name</code> (+ <code>foundry_account_name</code>, default production)", "Managed compute: <code>base_url</code> + <code>model</code> + <code>api_key_secret</code>"] },
+    { id: "cand-external", x: 870, y: 540, w: 200, h: 50, title: "External APIs", sub: "external · Fireworks, Baseten", dot: "#1AE9FC", candidate: true,
+      kind: "Candidate · type external",
+      text: "Any OpenAI-compatible API outside Azure: the Fireworks API, Baseten Model APIs or dedicated deployments, or another provider. The key lives in Key Vault; prompts leave Azure, so get approval first.",
+      items: ["<code>base_url</code>, <code>model</code>, <code>api_key_secret</code> (default <code>&lt;id&gt;-api-key</code>)", "<code>./umbra.sh provider register --provider fireworks|baseten|external</code>"] },
+    { id: "cand-selfhosted", x: 870, y: 596, w: 200, h: 50, title: "Self-hosted", sub: "external · vLLM, TGI, Ollama", dot: "#2DD4BF", candidate: true,
+      kind: "Candidate · type external",
+      text: "Any OpenAI-compatible server you run: vLLM, TGI, Ollama on AKS, Container Apps, VMs or on-premises. Configurable auth header and fixed per-hour pricing. Add as many candidates as you like, of any mix of types.",
+      items: ["<code>auth: { header, secret, prefix }</code> or <code>auth: none</code>", "<code>pricing: { per_hour }</code> → × 730 h / month", "<code>./umbra.sh candidates add|remove|list|test</code>"] },
+    { id: "results", x: 1092, y: 385, w: 180, h: 72, title: "Results store", sub: "Blob · Cosmos · Table", icon: "results",
       kind: "Storage · modules capture + observability",
       text: "The dispatcher writes one umbra-capture/v1 record per production and candidate call (status, latency, TTFT, usage, answer, error, attempts). Telemetry goes to Application Insights.",
       items: ["<code>capture.results_store: blob | cosmos | table</code>", "Lifecycle / retention from <code>capture.retention_days</code>", "Schema: <code>evaluator/schema/capture.schema.json</code>"] },
-    { id: "evaluator", x: 1060, y: 650, w: 200, h: 72, title: "Evaluator + Judge", sub: "Python | .NET", icon: "evaluator",
+    { id: "evaluator", x: 1060, y: 722, w: 200, h: 72, title: "Evaluator + Judge", sub: "Python | .NET", icon: "evaluator",
       kind: "Offline analysis",
       text: "Joins production and candidate calls by correlation id, runs deterministic metrics (hard checks, JSON validity, similarity, latency, cost) and an LLM judge (pointwise rubric + pairwise vs production with position-bias swap).",
-      items: ["<code>./umbra.sh evaluate --lang python|dotnet</code>", "Output: <code>results/&lt;run-id&gt;/results.json</code>, <code>scoreboard.html</code>, <code>results.csv</code>", "Judge types: foundry | azure | openai | mock"] },
-    { id: "scoreboard", x: 720, y: 650, w: 190, h: 72, title: "Scoreboard", sub: "Static website", icon: "scoreboard",
+      items: ["<code>./umbra.sh evaluate --lang python|dotnet</code>", "Output: <code>results/&lt;run-id&gt;/results.json</code>, <code>scoreboard.html</code>, <code>results.csv</code>", "Judge types: foundry | azure | openai | mock — <code>judge.type: foundry</code> is provisioned like production (resource group, account, project, deployment created when missing)"] },
+    { id: "scoreboard", x: 720, y: 722, w: 190, h: 72, title: "Scoreboard", sub: "Static website", icon: "scoreboard",
       kind: "Report · module scoreboard_hosting",
       text: "A single self-contained HTML report: recommendation, quality index, savings, latency, pairwise wins, per-category results and call-by-call drill-down — published to an Azure Storage static website.",
       items: ["<code>./umbra.sh evaluate --lang python --publish</code>", "See the annotated <a href=\"scoreboard.html\">scoreboard walkthrough</a>"] }
   ];
   var byId = {};
   NODES.forEach(function (n) { byId[n.id] = n; });
-  var CANDS = ["cand-foundry", "cand-fireworks", "cand-baseten", "cand-selfhosted", "cand-more"];
+  var CANDS = ["cand-foundry", "cand-fw-foundry", "cand-bt-foundry", "cand-custom", "cand-external", "cand-selfhosted"];
 
   var EDGES = [
     { id: "req1", kind: "user", d: "M190,93 L270,93" },
@@ -88,14 +92,15 @@
     { id: "res1", kind: "user", d: "M545,119 L450,119" },
     { id: "res2", kind: "user", d: "M270,119 L190,119" },
     { id: "cap", kind: "shadow", d: "M360,141 L360,349" },
-    { id: "disp", kind: "shadow", d: "M450,385 L530,385" },
-    { id: "eval", kind: "eval", d: "M1090,421 C1090,520 1090,540 1090,614" },
-    { id: "score", kind: "eval", d: "M960,650 L815,650" }
+    { id: "disp", kind: "shadow", d: "M450,385 L516,385" },
+    { id: "eval", kind: "eval", d: "M1092,421 C1092,560 1092,600 1092,686" },
+    { id: "score", kind: "eval", d: "M960,722 L815,722" }
   ];
   CANDS.forEach(function (cid, i) {
     var c = byId[cid];
-    EDGES.push({ id: "fan" + i, kind: "shadow", d: "M710,385 C752,385 743," + c.y + " 785," + c.y });
-    EDGES.push({ id: "back" + i, kind: "shadow", d: "M955," + c.y + " C985," + c.y + " 980,385 1010,385" });
+    var x0 = c.x - c.w / 2, x1 = c.x + c.w / 2;
+    EDGES.push({ id: "fan" + i, kind: "shadow", d: "M734,385 C752,385 748," + c.y + " " + x0 + "," + c.y });
+    EDGES.push({ id: "back" + i, kind: "shadow", d: "M" + x1 + "," + c.y + " C" + (x1 + 22) + "," + c.y + " 978,385 1000,385" });
   });
 
   var STEPS = [
@@ -114,10 +119,10 @@
     { nodes: ["eventhub", "dispatcher"], chains: [["disp"]],
       title: "Event Hub triggers the dispatcher",
       text: "The Shadow Dispatcher (Functions Flex Consumption or a Container Apps Job) reads the batch and prepares one request per enabled candidate (<code>drop_params</code>, <code>request_overrides</code>, <code>min_max_tokens</code>)." },
-    { nodes: ["dispatcher"].concat(CANDS), chains: [["fan0"], ["fan1"], ["fan2"], ["fan3"], ["fan4"]],
+    { nodes: ["dispatcher"].concat(CANDS), chains: [["fan0"], ["fan1"], ["fan2"], ["fan3"], ["fan4"], ["fan5"]],
       title: "Fan-out to every candidate",
-      text: "Candidates are called in parallel with per-call timeouts, retries with back-off honouring <code>Retry-After</code>, and per-provider <code>max_concurrency</code>. With <code>dispatcher.stream: true</code> it measures time-to-first-token." },
-    { nodes: CANDS.concat(["results"]), chains: [["back0"], ["back1"], ["back2"], ["back3"], ["back4"]],
+      text: "Candidates are called in parallel with per-call timeouts, retries with back-off honouring <code>Retry-After</code>, and per-provider <code>max_concurrency</code>. Foundry candidates (<code>foundry</code>, <code>fireworks-foundry</code>, <code>baseten-foundry</code>, <code>custom-foundry</code>) are called keyless through the Foundry account; <code>external</code> ones with their key from Key Vault. With <code>dispatcher.stream: true</code> it measures time-to-first-token." },
+    { nodes: CANDS.concat(["results"]), chains: [["back0"], ["back1"], ["back2"], ["back3"], ["back4"], ["back5"]],
       title: "Answers land in the results store",
       text: "Every production and candidate call becomes an <code>umbra-capture/v1</code> record (status, latency, TTFT, usage, answer, error) in Blob, Cosmos DB or Table storage; telemetry flows to Application Insights." },
     { nodes: ["results", "evaluator"], chains: [["eval"]],
@@ -136,7 +141,7 @@
     return e;
   }
 
-  var svg = el("svg", { viewBox: "0 0 1200 730", role: "group", "aria-labelledby": "arch-svg-title arch-svg-desc" });
+  var svg = el("svg", { viewBox: "0 0 1200 800", role: "group", "aria-labelledby": "arch-svg-title arch-svg-desc" });
   // Attach first: path geometry (getTotalLength / getPointAtLength) needs a rendered element in some browsers.
   var scroller = document.createElement("div");
   scroller.className = "arch-scroll";
@@ -144,7 +149,7 @@
   stage.insertBefore(scroller, stage.firstChild);
   var t = el("title", { id: "arch-svg-title" }, svg); t.textContent = "UMBRA architecture flow diagram";
   var ds = el("desc", { id: "arch-svg-desc" }, svg);
-  ds.textContent = "Client to API Management to production model and back; shadow copies flow from API Management to Event Hub, the Shadow Dispatcher, five candidate providers, the results store, the evaluator with LLM judge and the scoreboard. Each component is a button that shows its description.";
+  ds.textContent = "Client to API Management to production model and back; shadow copies flow from API Management to Event Hub, the Shadow Dispatcher, the candidates (Foundry models, Fireworks and Baseten on Foundry, custom Foundry models, external APIs and self-hosted servers), the results store, the evaluator with LLM judge and the scoreboard. Each component is a button that shows its description.";
 
   var defs = el("defs", null, svg);
   var grad = el("linearGradient", { id: "umbra-grad", x1: "0", y1: "0", x2: "1", y2: "1" }, defs);
@@ -158,7 +163,7 @@
   el("feMergeNode", { "in": "SourceGraphic" }, merge);
   var pattern = el("pattern", { id: "arch-grid", width: "30", height: "30", patternUnits: "userSpaceOnUse" }, defs);
   el("path", { d: "M30 0H0V30", fill: "none", "class": "grid-bg" }, pattern);
-  el("rect", { x: "0", y: "0", width: "1200", height: "730", fill: "url(#arch-grid)" }, svg);
+  el("rect", { x: "0", y: "0", width: "1200", height: "800", fill: "url(#arch-grid)" }, svg);
 
   // bands
   function band(x, y, w, h, label) {
@@ -167,11 +172,19 @@
     tx.textContent = label;
   }
   band(20, 22, 760, 160, "USER PATH · SYNCHRONOUS");
-  band(250, 200, 935, 375, "SHADOW PATH · ASYNCHRONOUS");
-  band(600, 594, 585, 118, "EVALUATION · OFFLINE");
+  band(250, 200, 935, 445, "SHADOW PATH · ASYNCHRONOUS");
+  band(600, 662, 585, 122, "EVALUATION · OFFLINE");
+  // candidate groups: where each candidate type runs
+  function group(x, y, w, h, label, cls) {
+    el("rect", { x: x, y: y, width: w, height: h, rx: 14, "class": "arch-group " + cls }, svg);
+    var gx = el("text", { x: x + 12, y: y + 16, "class": "arch-group-label " + cls }, svg);
+    gx.textContent = label;
+  }
+  group(758, 216, 224, 260, "MICROSOFT FOUNDRY", "foundry");
+  group(758, 490, 224, 136, "EXTERNAL ENDPOINTS", "external");
 
   // legend
-  var legend = el("g", { "class": "arch-legend", transform: "translate(34,612)", "aria-hidden": "true" }, svg);
+  var legend = el("g", { "class": "arch-legend", transform: "translate(34,684)", "aria-hidden": "true" }, svg);
   [["user", "Production request / response", "#C49BFF"], ["shadow", "Shadow copy (never blocks users)", "#1AE9FC"], ["eval", "Offline evaluation", "#8F86FF"]].forEach(function (l, i) {
     el("path", { d: "M0," + (i * 26) + " L40," + (i * 26), "class": "arch-edge " + l[0] + " is-active", style: "stroke:" + l[2] }, legend);
     var lt = el("text", { x: 52, y: i * 26 + 4 }, legend); lt.textContent = l[1];
@@ -212,18 +225,48 @@
   });
   var packetLayer = el("g", { "aria-hidden": "true" }, svg);
 
-  /* ---------------------------------------------------------------- side panel */
-  var panel = document.getElementById("arch-panel");
-  var panelDefault = panel ? panel.innerHTML : "";
+  /* ---------------------------------------------------------------- details popover */
+  // A card next to the selected component (docked at the bottom on narrow screens), so the diagram keeps the
+  // full width. Hover / focus previews it; click or Enter pins it (close button, Esc or a click outside unpins).
+  scroller.style.position = "relative";
+  var panel = document.createElement("div");
+  panel.className = "arch-popover";
+  panel.id = "arch-panel";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "Component details");
+  panel.hidden = true;
+  scroller.appendChild(panel);
   var pinned = null;
+  function placePanel(id) {
+    var node = nodeEls[id].getBoundingClientRect(), box = scroller.getBoundingClientRect();
+    var W = scroller.clientWidth, H = scroller.clientHeight, gap = 12, sl = scroller.scrollLeft;
+    var narrow = W < 640;
+    panel.classList.toggle("is-docked", narrow);
+    if (narrow) { panel.style.left = ""; panel.style.top = ""; panel.style.maxHeight = ""; return; }
+    var pw = Math.min(360, W - 2 * gap);
+    panel.style.width = pw + "px";
+    panel.style.maxHeight = (H - 2 * gap) + "px";
+    var nl = node.left - box.left + sl, nr = node.right - box.left + sl, nt = node.top - box.top;
+    var left = nr + gap;                                       // right of the component ...
+    if (left + pw > sl + W - gap) { left = nl - gap - pw; }     // ... else left of it ...
+    if (left < sl + gap) { left = Math.max(sl + gap, Math.min(sl + W - gap - pw, (nl + nr) / 2 - pw / 2)); } // ... else centred
+    var ph = panel.offsetHeight;
+    var top = Math.max(gap, Math.min(nt, H - gap - ph));
+    panel.style.left = left + "px";
+    panel.style.top = top + "px";
+  }
   function showNode(id) {
-    if (!panel) { return; }
-    if (!id) { panel.innerHTML = panelDefault; return; }
+    if (!id) { panel.hidden = true; panel.innerHTML = ""; return; }
     var n = byId[id];
-    var html = '<span class="kind">' + n.kind + "</span><h3>" + n.title + "</h3><p>" + n.text + "</p>";
+    var html = (pinned === id ? '<button type="button" class="arch-popover-close" aria-label="Close details">×</button>' : "") +
+      '<span class="kind">' + n.kind + "</span><h3>" + n.title + "</h3><p>" + n.text + "</p>";
     if (n.items && n.items.length) { html += "<ul>" + n.items.map(function (i) { return "<li>" + i + "</li>"; }).join("") + "</ul>"; }
-    html += '<p class="hint">Tip: use <kbd>Tab</kbd> to move between components and <kbd>Enter</kbd> to pin one.</p>';
+    html += '<p class="hint">' + (pinned === id ? "Pinned — <kbd>Esc</kbd> or × to close." : "Click or press <kbd>Enter</kbd> to pin this card.") + "</p>";
     panel.innerHTML = html;
+    panel.hidden = false;
+    placePanel(id);
+    var close = panel.querySelector(".arch-popover-close");
+    if (close) { close.addEventListener("click", function (e) { e.stopPropagation(); var was = pinned; pin(null); if (was && nodeEls[was]) { nodeEls[was].focus(); } }); }
   }
   function pin(id) {
     pinned = id;
@@ -239,13 +282,17 @@
     g.addEventListener("mouseenter", function () { showNode(id); });
     g.addEventListener("mouseleave", function () { showNode(pinned); });
     g.addEventListener("focus", function () { showNode(id); });
-    g.addEventListener("blur", function () { showNode(pinned); });
-    g.addEventListener("click", function () { pin(pinned === id ? null : id); });
+    g.addEventListener("blur", function () { if (!panel.contains(document.activeElement)) { showNode(pinned); } });
+    g.addEventListener("click", function (e) { e.stopPropagation(); pin(pinned === id ? null : id); });
     g.addEventListener("keydown", function (e) {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pin(pinned === id ? null : id); }
       if (e.key === "Escape") { pin(null); }
     });
   });
+  panel.addEventListener("click", function (e) { e.stopPropagation(); });
+  document.addEventListener("click", function () { if (pinned) { pin(null); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && pinned) { pin(null); } });
+  window.addEventListener("resize", function () { if (!panel.hidden && pinned) { placePanel(pinned); } });
 
   /* ---------------------------------------------------------------- stepping + animation */
   var caption = document.getElementById("arch-caption");

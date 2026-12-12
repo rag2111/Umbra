@@ -1,0 +1,26 @@
+Usage: ./umbra.sh demo --dry-run [--lang python|dotnet] [--dataset <file.jsonl>] [--run-id <id>] [--limit <n>]
+       ./umbra.sh demo [--lang python|dotnet] [--concurrency 4] [--repeat 1] [--limit <n>]
+
+--dry-run (no Azure at all):
+  1. python -m umbra_emulator dry-run --config <cfg> --dataset <file> --out .umbra/captures/<run-id>/captures.jsonl
+  2. python -m umbra_evaluator run --config <cfg> --input <captures> --dataset <file> --out results/<run-id>
+     --run-id <run-id> --mock-judge [--monthly-requests <evaluation.monthly_requests when numeric>]
+  (PYTHONPATH emulator/python/src and evaluator/python/src)
+  (.NET: dotnet run --project emulator/dotnet/src/Umbra.Emulator -- ... / evaluator/dotnet/src/Umbra.Evaluator.Cli -- ...)
+  The simulated latency / quality come from the dry_run blocks of the configuration.
+Without --dry-run: ./umbra.sh smoke, then ./umbra.sh evaluate (captures downloaded from blob storage).
+
+Flags
+  --dry-run            Local, Azure-free pipeline test
+  --lang <lang>        python | dotnet (default: python when available, else dotnet)
+  --dataset <file>     Dataset (default datasets/contoso-customer-support/cases.jsonl)
+  --run-id <id>        Run id (default dryrun-<UTC yyyyMMdd-HHmmss> / UTC yyyyMMdd-HHmmss)
+  --limit <n>          Only the first <n> cases
+  --concurrency <n>    Forwarded to smoke (live demo)
+  --repeat <n>         Forwarded to smoke (live demo)
+  --config <file>      Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>       table | json
+  --no-color           Disable colours
+  --help               This help
+
+Exit codes: 0 scoreboard produced, 1 a step failed, 2 runtime / dataset missing

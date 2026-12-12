@@ -45,7 +45,7 @@ def strip_expressions(s: str) -> str:
     return "".join(out)
 
 
-def render_candidate_call(cid="fw-llama", ptype="fireworks", model="m", overrides="{}", floor=0):
+def render_candidate_call(cid="fw-llama", ptype="external", model="m", overrides="{}", floor=0):
     t = (POL / "umbra-candidate-call.xml").read_text()
     return (t.replace("__CANDIDATE_ID__", cid).replace("__PROVIDER_TYPE__", ptype).replace("__MODEL__", model)
              .replace("__TIMEOUT__", "120").replace("__CANDIDATES_PATH__", "umbra/openai-candidates")

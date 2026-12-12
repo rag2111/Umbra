@@ -1,0 +1,86 @@
+
+== Configuration ==
+PASS  config       schema                         configuration is valid: 1 candidate(s) (foundry), apim.mode new, shadow.mode eventhub
+
+== Azure CLI ==
+PASS  prereq       az-login                       alice@contoso.com on Contoso Dev (00000000-0000-0000-0000-000000000000)
+
+== Permissions ==
+PASS  permissions  identity                       user alice@contoso.com (object id aaaaaaaa-0000-0000-0000-000000000001)
+PASS  permissions  subscription                   Contoso Dev (00000000-0000-0000-0000-000000000000), tenant 11111111-1111-1111-1111-111111111111
+PASS  permissions  deploy scope                   Owner on subscription (creates rg-umbra-dev)
+PASS  permissions  key vault secrets              Key Vault Secrets Officer/Administrator on subscription (creates rg-umbra-dev)
+PASS  permissions  apim scope                     Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer on rg-umbra-dev - can create apim-umbra
+PASS  permissions  foundry rg-umbra-dev           Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer - can create missing Foundry accounts, projects and deployments (create: true)
+PASS  permissions  foundry rg-umbra-dev grants    can grant Cognitive Services User to the APIM / dispatcher managed identities
+PASS  permissions  foundry rg-umbra-dev data      data-plane access for candidates test and the keyless judge
+PASS  permissions  rp Microsoft.ApiManagement     Registered
+PASS  permissions  rp Microsoft.CognitiveServices Registered
+PASS  permissions  rp Microsoft.EventHub          Registered
+PASS  permissions  rp Microsoft.KeyVault          Registered
+PASS  permissions  rp Microsoft.Storage           Registered
+PASS  permissions  rp Microsoft.OperationalInsights Registered
+PASS  permissions  rp Microsoft.Insights          Registered
+PASS  permissions  rp Microsoft.Web               Registered
+INFO  permissions  rp Microsoft.App               NotRegistered (not needed with the current configuration)
+INFO  permissions  rp Microsoft.DocumentDB        NotRegistered (not needed with the current configuration)
+
+Role assignments (alice@contoso.com)
+Scope                                                                            Purpose               Roles
+-------------------------------------------------------------------------------  --------------------  ----------------------------------------------------------------
+/subscriptions/00000000-0000-0000-0000-000000000000                              UMBRA resources       Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer
+/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev  API Management (new)  Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer
+/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev  Foundry               Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer
+
+Resource providers
+Namespace                      Required  State
+-----------------------------  --------  -------------
+Microsoft.ApiManagement        yes       Registered
+Microsoft.CognitiveServices    yes       Registered
+Microsoft.EventHub             yes       Registered
+Microsoft.KeyVault             yes       Registered
+Microsoft.Storage              yes       Registered
+Microsoft.OperationalInsights  yes       Registered
+Microsoft.Insights             yes       Registered
+Microsoft.Web                  yes       Registered
+Microsoft.App                  no        NotRegistered
+Microsoft.DocumentDB           no        NotRegistered
+
+== API Management ==
+INFO  apim         exists                         apim-umbra not found in rg-umbra-dev - will be created by Terraform (apim.mode = new)
+PASS  apim         name availability              apim-umbra is available (apim-umbra.azure-api.net)
+INFO  apim         sku                            StandardV2 x1 will be created (v2 tiers deploy in minutes, classic tiers take 30-45 minutes)
+
+== Foundry account umbra-foundry ==
+INFO  foundry      exists                         umbra-foundry not found in rg-umbra-dev - ./umbra.sh deploy will create it (spaincentral, kind AIServices) with its projects and deployments
+FAIL  foundry      gpt-5.4 model                  model 'gpt-5.4' (format OpenAI) is not in the spaincentral catalog (az cognitiveservices model list -l spaincentral)
+PASS  foundry      gpt-4.1-mini catalog           gpt-4.1-mini 2025-04-14 (OpenAI) GlobalStandard capacity 50 (max 2000) available in spaincentral [GenerallyAvailable]
+WARN  foundry      gpt-4.1-mini data boundary     GlobalStandard may process data outside the EU Data Boundary - use DataZoneStandard or Standard to stay in the EU
+FAIL  foundry      judge-gpt55 model              model 'gpt-5.5' (format OpenAI) is not in the spaincentral catalog (az cognitiveservices model list -l spaincentral)
+
+== Quota spaincentral ==
+WARN  quota        production                     model not resolvable in the spaincentral catalog - see check foundry
+WARN  quota        judge                          model not resolvable in the spaincentral catalog - see check foundry
+PASS  quota        pool OpenAI.GlobalStandard.gpt-4.1-mini requested 50 <= free 950 (used 50 / limit 1000) for foundry-mini
+INFO  quota        summary                        6 quota line(s) in spaincentral
+
+Requested quota in spaincentral
+Usage name                          Requested  Used  Limit  Free  Unit
+----------------------------------  ---------  ----  -----  ----  -----
+OpenAI.GlobalStandard.gpt-4.1-mini  50         50    1000   950   Count
+
+== Summary ==
+
+Preflight summary
+Area         PASS  WARN  FAIL  INFO
+-----------  ----  ----  ----  ----
+config       1     0     0     0
+prereq       1     0     0     0
+permissions  16    0     0     2
+apim         1     0     0     2
+foundry      1     1     2     1
+quota        1     2     0     1
+
+Summary: 21 PASS, 3 WARN, 2 FAIL, 6 INFO
+Verdict: NOT READY
+Report:  /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/reports/preflight-2026-12-12-180616.json

@@ -1,0 +1,5 @@
+
+== Configuration /mnt/c/SourceCode/Umbra-kit/config/umbra.config.yaml ==
+PASS  config       schema                         configuration is valid: 1 candidate(s) (foundry), apim.mode new, shadow.mode eventhub
+
+Summary: 1 PASS, 0 WARN, 0 FAIL, 0 INFO

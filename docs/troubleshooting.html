@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="UMBRA">
   <meta property="og:title" content="Troubleshooting · UMBRA">
   <meta property="og:description" content="Fix common UMBRA problems: 429s from providers, the APIM 200 KB Event Hubs cap and truncation, streaming, missing managed identity on an existing APIM, Key Vault REPLACE_ME placeholders, quota errors, Fireworks feature registration, judge bias, Terraform state and more.">
-  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta property="og:image" content="assets/umbra-og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/umbra-mark.png">
@@ -89,7 +89,7 @@
             <span class="ts-label">Fix</span><p>Set <code>min_max_tokens</code> (e.g. 2048) on that candidate. <code>&lt;think&gt;</code> blocks are stripped before judging.</p>
           </div></details>
           <details class="ts" id="fireworks-feature"><summary>Fireworks model on Foundry cannot be deployed — feature not registered</summary><div>
-            <span class="ts-label">Cause</span><p>Fireworks models on Foundry (<code>hosting: foundry</code>) require the subscription feature <code>Microsoft.CognitiveServices/Fireworks.EnableDeploy</code>.</p>
+            <span class="ts-label">Cause</span><p>Fireworks models on Foundry (<code>fireworks-foundry</code>) require the subscription feature <code>Microsoft.CognitiveServices/Fireworks.EnableDeploy</code> (Baseten: <code>Baseten.EnableDeploy</code> for <code>baseten-foundry</code>). <code>deploy</code> stops with <code>FAIL provision feature …</code> before <code>terraform plan</code> when a missing Fireworks / Baseten deployment would be created without it; <code>preflight</code> reports it as <code>FAIL provider feature …</code>.</p>
             <span class="ts-label">Fix</span>
 <div class="tabs" id="sh32" data-tabs data-tab-group="shell" data-tabs-label="Shell">
   <div class="tablist"></div>
@@ -99,7 +99,7 @@
             <p>Registration can take up to ~40 minutes; the command re-registers <code>Microsoft.CognitiveServices</code> afterwards. Also note that Fireworks on Foundry is excluded from the EU Data Boundary.</p>
           </div></details>
           <details class="ts" id="quota"><summary>Deployment fails with <code>InsufficientQuota</code> / quota exceeded</summary><div>
-            <span class="ts-label">Cause</span><p>A candidate with <code>create: true</code> requests more <code>capacity</code> than the region's SKU pool has free.</p>
+            <span class="ts-label">Cause</span><p>A missing deployment that <code>deploy</code> would create (production, or a candidate with <code>create: true</code>) requests more <code>capacity</code> than the region's SKU pool has free. <code>check quota</code> sums the production, candidate and judge deployments that will be created per pool; lower <code>capacity</code>, pick another SKU / region, or request more quota.</p>
             <span class="ts-label">Fix</span><p>Run <code>./umbra.sh check quota --region &lt;region&gt;</code>, lower <code>capacity</code>, pick another SKU (<code>GlobalStandard</code> pools are usually larger) or region, or request more quota in the Foundry portal.</p>
           </div></details>
           <details class="ts" id="unpriced"><summary>Scoreboard says a model is “unpriced” and shows no savings</summary><div>

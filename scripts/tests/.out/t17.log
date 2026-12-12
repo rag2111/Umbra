@@ -1,0 +1,22 @@
+Usage: ./umbra.sh policy render [--mode eventhub|apim-fanout] [--out <dir>] [--config <file>] [--output table|json]
+
+Renders infra/terraform/policies/*.xml (env UMBRA_POLICY_DIR overrides the source directory):
+  __PRODUCTION_BACKEND_ID__  -> umbra-production
+  __CANDIDATE_CALLS__        -> eventhub: a comment (the Shadow Dispatcher calls the candidates)
+                                apim-fanout: one send-one-way-request per enabled candidate
+                                (umbra-candidate-call.xml: __CANDIDATE_ID__, __PROVIDER_TYPE__, __MODEL__,
+                                __TIMEOUT__, __CANDIDATES_PATH__, __OVERRIDES_B64__, __MIN_MAX_TOKENS__)
+  __AUTH_CHOOSE__            -> one <when> per candidate (managed identity for Foundry, Key Vault backed
+                                named value umbra-cand-<id>-key in the configured header otherwise)
+APIM named values ({{umbra-...}}) are kept: Terraform creates them. Each output is checked: no placeholder left,
+well-formed XML once the C# policy expressions are blanked, single policy inside <backend>.
+
+Flags
+  --mode <mode>     eventhub | apim-fanout (default apim.shadow.mode)
+  --out <dir>       Output directory (default .umbra/policies/<mode>)
+  --config <file>   Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>    table | json
+  --no-color        Disable colours
+  --help            This help
+
+Exit codes: 0 rendered and valid, 1 invalid output, 2 templates / config missing

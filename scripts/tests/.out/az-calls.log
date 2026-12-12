@@ -1,0 +1,238 @@
+--stub-probe
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+ad signed-in-user show --query id -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000 --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+provider list --query [].[namespace, registrationState] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+apim show -n apim-umbra -g rg-umbra-dev --query [sku.name, to_string(sku.capacity), location, platformVersion, virtualNetworkType, gatewayUrl, identity.type, identity.principalId, provisioningState, publicNetworkAccess, id] -o tsv --only-show-errors
+rest --method post --url https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.ApiManagement/checkNameAvailability?api-version=2024-05-01 --body {"name": "apim-umbra", "type": "Microsoft.ApiManagement/service"} --query [to_string(nameAvailable), reason, message] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+apim show -n apim-umbra -g rg-umbra-dev --query [sku.name, to_string(sku.capacity), location, platformVersion, virtualNetworkType, gatewayUrl, identity.type, identity.principalId, provisioningState, publicNetworkAccess, id] -o tsv --only-show-errors
+rest --method post --url https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.ApiManagement/checkNameAvailability?api-version=2024-05-01 --body {"name": "apim-umbra", "type": "Microsoft.ApiManagement/service"} --query [to_string(nameAvailable), reason, message] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n my-foundry -g rg-ai-prod --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices account deployment list -n my-foundry -g rg-ai-prod --query [].[name, properties.model.name, properties.model.version, properties.model.format, sku.name, to_string(sku.capacity), properties.raiPolicyName, properties.provisioningState] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n my-foundry -g rg-ai-prod --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices account deployment list -n my-foundry -g rg-ai-prod --query [].[name, properties.model.name, properties.model.version, properties.model.format, sku.name, to_string(sku.capacity), properties.raiPolicyName, properties.provisioningState] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n ghost -g rg-x --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices usage list -l swedencentral --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices model list -l swedencentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+provider show -n Microsoft.CognitiveServices --query registrationState -o tsv --only-show-errors
+feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy --query properties.state -o tsv --only-show-errors
+feature list --namespace Microsoft.CognitiveServices --query [?contains(name, 'Fireworks')].[name, properties.state] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+provider show -n Microsoft.CognitiveServices --query registrationState -o tsv --only-show-errors
+feature show --namespace Microsoft.CognitiveServices --name Baseten.EnableDeploy --query properties.state -o tsv --only-show-errors
+feature list --namespace Microsoft.CognitiveServices --query [?contains(name, 'Baseten')].[name, properties.state] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices usage list -l swedencentral --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices usage list -l swedencentral --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+ad signed-in-user show --query id -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000 --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+provider list --query [].[namespace, registrationState] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+apim show -n apim-umbra -g rg-umbra-dev --query [sku.name, to_string(sku.capacity), location, platformVersion, virtualNetworkType, gatewayUrl, identity.type, identity.principalId, provisioningState, publicNetworkAccess, id] -o tsv --only-show-errors
+rest --method post --url https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.ApiManagement/checkNameAvailability?api-version=2024-05-01 --body {"name": "apim-umbra", "type": "Microsoft.ApiManagement/service"} --query [to_string(nameAvailable), reason, message] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices usage list -l spaincentral --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+ad signed-in-user show --query id -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000 --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+provider list --query [].[namespace, registrationState] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+apim show -n apim-umbra -g rg-umbra-dev --query [sku.name, to_string(sku.capacity), location, platformVersion, virtualNetworkType, gatewayUrl, identity.type, identity.principalId, provisioningState, publicNetworkAccess, id] -o tsv --only-show-errors
+rest --method post --url https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.ApiManagement/checkNameAvailability?api-version=2024-05-01 --body {"name": "apim-umbra", "type": "Microsoft.ApiManagement/service"} --query [to_string(nameAvailable), reason, message] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices usage list -l spaincentral --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+ad signed-in-user show --query id -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000 --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+role assignment list --assignee aaaaaaaa-0000-0000-0000-000000000001 --scope /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev --include-inherited --include-groups --query [].roleDefinitionName -o tsv --only-show-errors
+provider list --query [].[namespace, registrationState] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+apim show -n apim-umbra -g rg-umbra-dev --query [sku.name, to_string(sku.capacity), location, platformVersion, virtualNetworkType, gatewayUrl, identity.type, identity.principalId, provisioningState, publicNetworkAccess, id] -o tsv --only-show-errors
+rest --method post --url https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.ApiManagement/checkNameAvailability?api-version=2024-05-01 --body {"name": "apim-umbra", "type": "Microsoft.ApiManagement/service"} --query [to_string(nameAvailable), reason, message] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices usage list -l spaincentral --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+keyvault list --query [?tags.umbra != null || tags.project == 'umbra'].name -o tsv --only-show-errors
+keyvault secret show --vault-name kv-umbra-test --name baseten-api-key --query value -o tsv --only-show-errors
+rest --skip-authorization-header --method get --url https://inference.baseten.co/v1/models --headers @/mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/tmp/headers.160101.10622 --query data[].[id, owned_by] -o tsv --only-show-errors
+rest --skip-authorization-header --method get --url https://api.baseten.co/v1/models --headers @/mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/tmp/headers.160101.15748 --query models[].[id, name, to_string(deployments_count), instance_type_name] -o tsv --only-show-errors
+cognitiveservices model list -l northeurope --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices usage list -l northeurope --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+rest --skip-authorization-header --method get --url https://api.fireworks.ai/inference/v1/models --headers @/mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/tmp/headers.160361.21374 --query data[].[id, owned_by, to_string(context_length)] -o tsv --only-show-errors
+cognitiveservices model list -l swedencentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices usage list -l swedencentral --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+provider show -n Microsoft.CognitiveServices --query registrationState -o tsv --only-show-errors
+feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy --query properties.state -o tsv --only-show-errors
+feature register --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy --query properties.state -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+rest --method post --resource https://cognitiveservices.azure.com --url https://umbra-foundry.openai.azure.com/openai/v1/chat/completions --body @/mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/tmp/body.167416.14275 --headers Content-Type=application/json --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+rest --method post --url https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev/providers/Microsoft.ApiManagement/service/apim-umbra/subscriptions/umbra-clients/listSecrets?api-version=2022-08-01 --query primaryKey -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+group exists -n rg-new -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy --query properties.state -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+group exists -n rg-new -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy --query properties.state -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices usage list -l swedencentral --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account show -n new-acct -g rg-new --query location -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices usage list -l spaincentral --query [].[name.value, currentValue, limit, unit] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+cognitiveservices account show -n new-acct -g rg-new --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n new-acct -g rg-new --query [].name -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment list -n umbra-foundry -g rg-umbra-dev --query [].name -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+group exists -n rg-new -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n new-acct -g rg-new --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n new-acct -g rg-new --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy --query properties.state -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n new-acct -g rg-new --query [location, kind, properties.endpoint, to_string(properties.disableLocalAuth), properties.publicNetworkAccess, properties.provisioningState, sku.name, properties.customSubDomainName, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy --query properties.state -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+provider show -n Microsoft.CognitiveServices --query registrationState -o tsv --only-show-errors
+feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy --query properties.state -o tsv --only-show-errors
+feature list --namespace Microsoft.CognitiveServices --query [?contains(name, 'Fireworks')].[name, properties.state] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query [location, to_string(properties.allowProjectManagement)] -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name gpt-5.4 --query properties.model.version -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name gpt-5.4 --query properties.model.version -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+rest --skip-authorization-header --method get --url https://prices.azure.com/api/retail/prices --uri-parameters $filter=serviceName eq 'Foundry Models' and armRegionName eq 'spaincentral' and type eq 'Consumption' currencyCode=USD $skip=0 --query Items[].[meterName, unitOfMeasure, to_string(retailPrice), effectiveStartDate] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name gpt-4.1-mini --query properties.model.version -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name judge-gpt55 --query properties.model.version -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name gpt-5.4 --query properties.model.version -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+rest --skip-authorization-header --method get --url https://prices.azure.com/api/retail/prices --uri-parameters $filter=serviceName eq 'Foundry Models' and armRegionName eq 'spaincentral' and type eq 'Consumption' currencyCode=USD $skip=0 --query Items[].[meterName, unitOfMeasure, to_string(retailPrice), effectiveStartDate] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name gpt-4.1-mini --query properties.model.version -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name judge-gpt55 --query properties.model.version -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name gpt-5.4 --query properties.model.version -o tsv --only-show-errors
+cognitiveservices model list -l spaincentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+rest --skip-authorization-header --method get --url https://prices.azure.com/api/retail/prices --uri-parameters $filter=serviceName eq 'Foundry Models' and armRegionName eq 'spaincentral' and type eq 'Consumption' currencyCode=USD $skip=0 --query Items[].[meterName, unitOfMeasure, to_string(retailPrice), effectiveStartDate] -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name gpt-4.1-mini --query properties.model.version -o tsv --only-show-errors
+cognitiveservices account show -n umbra-foundry -g rg-umbra-dev --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n umbra-foundry -g rg-umbra-dev --deployment-name judge-gpt55 --query properties.model.version -o tsv --only-show-errors
+cognitiveservices account show -n my-foundry -g rg-ai-prod --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name gpt-4o-prod --query properties.model.version -o tsv --only-show-errors
+rest --skip-authorization-header --method get --url https://prices.azure.com/api/retail/prices --uri-parameters $filter=serviceName eq 'Foundry Models' and armRegionName eq 'swedencentral' and type eq 'Consumption' currencyCode=USD $skip=0 --query Items[].[meterName, unitOfMeasure, to_string(retailPrice), effectiveStartDate] -o tsv --only-show-errors
+cognitiveservices account show -n my-foundry -g rg-ai-prod --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name gpt-4.1-mini --query properties.model.version -o tsv --only-show-errors
+cognitiveservices account show -n my-foundry-cand -g rg-ai-candidates --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n my-foundry-cand -g rg-ai-candidates --deployment-name fw-deepseek-v3 --query properties.model.version -o tsv --only-show-errors
+cognitiveservices model list -l swedencentral --query [].[model.format, model.name, model.version, model.lifecycleStatus, to_string(model.isDefaultVersion), to_string(model.deprecation.inference), join(',', not_null(model.skus[].name, `[]`)), join(',', not_null(model.skus[].to_string(capacity.default), `[]`)), join(',', not_null(model.skus[].to_string(capacity.maximum), `[]`)), join(',', not_null(model.skus[].to_string(deprecationDate), `[]`)), join(',', not_null(model.skus[].to_string(usageName), `[]`))] -o tsv --only-show-errors
+cognitiveservices account show -n my-foundry -g rg-ai-prod --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name bt-glm --query properties.model.version -o tsv --only-show-errors
+cognitiveservices account show -n my-foundry -g rg-ai-prod --query location -o tsv --only-show-errors
+cognitiveservices account deployment show -n my-foundry -g rg-ai-prod --deployment-name gpt-4.1 --query properties.model.version -o tsv --only-show-errors
+account show --query [id, name, tenantId, user.name, user.type, state] -o tsv --only-show-errors
+apim show -n apim-umbra -g rg-umbra-dev --query [sku.name, to_string(sku.capacity), location, platformVersion, virtualNetworkType, gatewayUrl, identity.type, identity.principalId, provisioningState, publicNetworkAccess, id] -o tsv --only-show-errors
+rest --method post --url https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.ApiManagement/checkNameAvailability?api-version=2024-05-01 --body {"name": "apim-umbra", "type": "Microsoft.ApiManagement/service"} --query [to_string(nameAvailable), reason, message] -o tsv --only-show-errors

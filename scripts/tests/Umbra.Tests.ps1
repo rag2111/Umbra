@@ -6,7 +6,7 @@
 .DESCRIPTION
     Runs fully offline with a fake Azure CLI:
       * Linux / macOS: scripts/tests/fixtures/bin/az (the Bash stub) is put first on PATH; pwsh finds it as "az".
-      * Windows:       scripts/tests/fixtures/bin/windows/az.cmd -> az.ps1 (PowerShell port of the stub).
+      * Windows:       scripts/tests/fixtures/bin/windows/az.cmd -> az-stub.ps1 (PowerShell port of the stub).
     Both read the same lookup table (fixtures/az-map*.tsv) and fixtures. Scratch files go to scripts/tests/.out-pester
     (never the system temp directory). When bash is available, the parity block also runs the Bash CLI and checks that
     both produce the same output (timestamps removed).
@@ -29,7 +29,7 @@ BeforeAll {
     $env:UMBRA_TODAY = '2026-06-01'
     $env:NO_COLOR = '1'
     $env:AZ_STUB_LOG = Join-Path $script:Out 'az-calls.log'
-    foreach ($v in @('UMBRA_CONFIG', 'UMBRA_KEYVAULT_NAME', 'FIREWORKS_API_KEY', 'BASETEN_API_KEY', 'SELFHOSTED_API_KEY', 'FIREWORKS_ACCOUNT_ID', 'AZ_STUB_SCENARIO')) {
+    foreach ($v in @('UMBRA_CONFIG', 'UMBRA_KEYVAULT_NAME', 'FIREWORKS_API_KEY', 'BASETEN_API_KEY', 'EXTERNAL_API_KEY', 'FIREWORKS_ACCOUNT_ID', 'AZ_STUB_SCENARIO', 'TF_STUB_STATE')) {
         [Environment]::SetEnvironmentVariable($v, $null)
     }
     $script:Pwsh = (Get-Process -Id $PID).Path
@@ -65,7 +65,8 @@ Describe 'help and dispatch' {
         @{ Cmd = 'preflight' }, @{ Cmd = 'check permissions' }, @{ Cmd = 'check apim' }, @{ Cmd = 'check foundry' },
         @{ Cmd = 'check quota' }, @{ Cmd = 'check provider' }, @{ Cmd = 'provider register' }, @{ Cmd = 'provider models' },
         @{ Cmd = 'candidates list' }, @{ Cmd = 'deploy' }, @{ Cmd = 'env' }, @{ Cmd = 'smoke' }, @{ Cmd = 'evaluate' },
-        @{ Cmd = 'demo' }, @{ Cmd = 'destroy' }, @{ Cmd = 'config validate' }, @{ Cmd = 'policy render' }
+        @{ Cmd = 'demo' }, @{ Cmd = 'destroy' }, @{ Cmd = 'config validate' }, @{ Cmd = 'policy render' },
+        @{ Cmd = 'pricing update' }
     ) {
         $r = Invoke-Umbra (@($Cmd.Split(' ')) + '--help')
         $r.Code | Should -Be 0
@@ -137,12 +138,16 @@ Describe 'config validate' {
     It 'rejects a broken configuration' {
         $bad = Copy-Config 'config/umbra.config.yaml' 'bad.yaml'
         $t = [IO.File]::ReadAllText($bad).Replace('sampling_percent: 100', 'sampling_percent: 150').Replace('mode: existing', 'mode: sideways').Replace('- id: bt-qwen', '- id: fw-llama').Replace('sink: eventhub', 'sink: kafka')
+        $t = $t -creplace '(?m)^  location: ([a-z0-9]*)', '  locaton: $1'
         [IO.File]::WriteAllText($bad, $t)
         $r = Invoke-Umbra @('config', 'validate', '-Config', $bad)
         $r.Code | Should -Be 1
         $r.Text | Should -Match 'apim.shadow.sampling_percent'
         $r.Text | Should -Match "invalid value 'sideways'"
         $r.Text | Should -Match "duplicate candidate id 'fw-llama'"
+        $r.Text | Should -Match "invalid value 'kafka'"
+        $r.Text | Should -Match 'umbra\.locaton'
+        $r.Text | Should -Match 'umbra\.location'
     }
     It 'returns 2 for a missing file' {
         (Invoke-Umbra @('config', 'validate', '--config', (Join-Path $script:Out 'nope.yaml'))).Code | Should -Be 2
@@ -193,18 +198,24 @@ Describe 'checks against fixtures' {
         $r.Code | Should -Be 0
         $r.Text | Should -Match 'GlobalStandard 50/500'
     }
-    It 'check provider <P>' -ForEach @(@{ P = 'fireworks' }, @{ P = 'baseten' }, @{ P = 'selfhosted' }) {
+    It 'check provider <P>' -ForEach @(@{ P = 'fireworks' }, @{ P = 'baseten' }, @{ P = 'external' }) {
         $r = Invoke-Umbra @('check', 'provider', '-Provider', $P)
         $r.Code | Should -Be 0
         $r.Text | Should -Not -Match 'bt-test-key-123456'
+        if ($P -eq 'fireworks') { $r.Text | Should -Match 'holds a placeholder \(REPLACE_ME\)' }
+        if ($P -eq 'baseten') { $r.Text | Should -Match '(?m)^PASS +provider +endpoint bt-qwen' }
     }
-    It 'sums requested capacity per pool and fails when it exceeds free quota' {
+    It 'sums requested capacity per pool (create: true, the default) and fails when it exceeds free quota' {
         $cfg = Copy-Config 'config/umbra.config.yaml' 'quota.yaml'
         (Invoke-Umbra @('candidates', 'add', '-Config', $cfg, '-Id', 'nano', '-Type', 'foundry', '-Deployment', 'gpt-4.1-nano-umbra',
-            '-ModelName', 'gpt-4.1-nano', '-Create', '-Sku', 'GlobalStandard', '-Capacity', '150', '-InputPrice', '0.1', '-OutputPrice', '0.4')).Code | Should -Be 0
+            '-ModelName', 'gpt-4.1-nano', '-Sku', 'GlobalStandard', '-Capacity', '150', '-InputPrice', '0.1', '-OutputPrice', '0.4')).Code | Should -Be 0
         $r = Invoke-Umbra @('check', 'quota', '-Config', $cfg, '-Region', 'swedencentral', '-Brief')
         $r.Code | Should -Be 0
         $r.Text | Should -Match 'pool OpenAI.GlobalStandard.gpt-4.1-nano +requested 150 <= free 200'
+        $f = Invoke-Umbra @('check', 'foundry', '-Config', $cfg)
+        $f.Code | Should -Be 0
+        $f.Text | Should -Match '(?m)^INFO +foundry +deployment gpt-4.1-nano-umbra'
+        $f.Text | Should -Match '(?m)^PASS +foundry +gpt-4.1-nano-umbra catalog'
         [IO.File]::WriteAllText($cfg, [IO.File]::ReadAllText($cfg).Replace('capacity: 150', 'capacity: 300'))
         (Invoke-Umbra @('check', 'quota', '-Config', $cfg, '-Region', 'swedencentral', '-Brief')).Code | Should -Be 1
     }
@@ -252,17 +263,47 @@ Describe 'providers' {
 Describe 'candidates' {
     It 'add + remove round-trip keeps the file byte-identical' {
         $cfg = Copy-Config 'config/umbra.config.example.yaml' 'cand.yaml'
-        (Invoke-Umbra @('candidates', 'add', '--config', $cfg, '--id', 'fw-qwen', '--type', 'fireworks', '--model', 'accounts/fireworks/models/qwen3-235b-a22b',
-            '--input-price', '0.22', '--output-price', '0.88')).Code | Should -Be 0
-        (Invoke-Umbra @('candidates', 'add', '--config', $cfg, '--id', 'fw-qwen', '--type', 'fireworks', '--model', 'x')).Code | Should -Be 1
+        $r = Invoke-Umbra @('candidates', 'add', '--config', $cfg, '--id', 'fw-qwen', '--type', 'external', '--model', 'accounts/fireworks/models/qwen3-235b-a22b',
+            '--base-url', 'https://api.fireworks.ai/inference/v1', '--input-price', '0.22', '--output-price', '0.88')
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match 'provider register --provider fireworks'
+        (Invoke-Umbra @('candidates', 'add', '--config', $cfg, '--id', 'fw-qwen', '--type', 'external', '--model', 'x', '--base-url', 'https://x/v1')).Code | Should -Be 1
+        (Invoke-Umbra @('candidates', 'add', '--config', $cfg, '--id', 'old', '--type', 'fireworks', '--model', 'x')).Code | Should -Be 2
+        (Invoke-Umbra @('candidates', 'add', '--config', $cfg, '--id', 'x2', '--type', 'external', '--model', 'x', '--base-url', 'https://x/v1', '--no-create')).Code | Should -Be 2
+        (Invoke-Umbra @('candidates', 'add', '--config', $cfg, '--id', 'bt-new', '--type', 'baseten-foundry', '--deployment', 'bt-new', '--model-name', 'B10-GLM-5.3',
+            '--account-rg', 'rg-ai-new', '--account', 'my-foundry-new', '--project', 'p-new', '--no-create')).Code | Should -Be 0
+        (Invoke-Umbra @('config', 'validate', '--config', $cfg)).Code | Should -Be 0
+        $text = [IO.File]::ReadAllText($cfg)
+        $text | Should -Match '(?m)^    create: false$'
+        $text | Should -Match '(?m)^    project_name: p-new$'
+        (Invoke-Umbra @('candidates', 'remove', '--config', $cfg, '--id', 'bt-new')).Code | Should -Be 0
         (Invoke-Umbra @('candidates', 'list', '--config', $cfg)).Text | Should -Match 'qwen3-235b-a22b'
+        (Invoke-Umbra @('config', 'validate', '--config', $cfg)).Code | Should -Be 0
         (Invoke-Umbra @('candidates', 'remove', '--config', $cfg, '--id', 'fw-qwen')).Code | Should -Be 0
         [IO.File]::ReadAllText($cfg) | Should -BeExactly ([IO.File]::ReadAllText((Join-Path $script:Root 'config/umbra.config.example.yaml')))
+    }
+    It 'removes a middle candidate with its attached comments' {
+        $cfg = Copy-Config 'config/umbra.config.example.yaml' 'cand-mid.yaml'
+        (Invoke-Umbra @('candidates', 'remove', '--config', $cfg, '--id', 'fw-llama')).Code | Should -Be 0
+        $text = [IO.File]::ReadAllText($cfg)
+        $text | Should -Not -Match 'External OpenAI-compatible endpoints\. Key in Key Vault'
+        $text | Should -Match '# Baseten Model APIs'
+        (Invoke-Umbra @('config', 'validate', '--config', $cfg)).Code | Should -Be 0
+        (Invoke-Umbra @('candidates', 'remove', '--config', $cfg, '--id', 'ghost')).Code | Should -Be 1
     }
     It 'tests a Foundry candidate' {
         $r = Invoke-Umbra @('candidates', 'test', '-Id', 'foundry-mini')
         $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^PASS +candidates +test foundry-mini +HTTP 200'
         $r.Text | Should -Match '12 prompt \+ 14 completion tokens, cost 0.000027 USD'
+    }
+    It 'tests an external candidate (auth map)' {
+        $r = Invoke-Umbra @('candidates', 'test', '--id', 'vllm-onprem', '--prompt', 'Say hi')
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match 'fixed 3.20 USD/hour'
+    }
+    It 'fails a candidate test without a usable key' {
+        (Invoke-Umbra @('candidates', 'test', '--id', 'fw-llama')).Code | Should -Be 1
     }
 }
 
@@ -296,9 +337,11 @@ Describe 'env / evaluate / deploy' {
         $r = Invoke-Umbra @('evaluate', '--dry-run', '--run-id', 'r1', '--publish')
         $r.Code | Should -Be 0
         $r.Text | Should -Match 'download-batch --auth-mode login'
-        $r.Text | Should -Match "--account-name stumbraweb01 --container-name '\$web'"
+        $r.Text | Should -Match '--account-name stumbraweb01 --container-name ''\$web'''
     }
-    It 'demo --dry-run runs the real Python emulator and evaluator' -Skip:(-not (Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue)) {
+    # python3 must really run (the Windows Store alias python3.exe is on PATH but only prints an install hint)
+    It 'demo --dry-run runs the real Python emulator and evaluator' -Skip:(-not (Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue) -or
+        -not $(try { $null = & python3 -c 'import sys' 2>$null; $LASTEXITCODE -eq 0 } catch { $false })) {
         $cfg = Join-Path $script:Out 'demo-real.yaml'
         $t = [IO.File]::ReadAllText((Join-Path $script:Root 'config/umbra.config.yaml'))
         $t = $t.Replace('output_dir: results', "output_dir: $(Join-Path $script:Out 'results-real')").Replace('monthly_requests: auto', 'monthly_requests: 1500000')
@@ -311,6 +354,163 @@ Describe 'env / evaluate / deploy' {
     }
     It 'deploy without terraform returns 2' -Skip:([bool](Get-Command terraform -ErrorAction SilentlyContinue)) {
         (Invoke-Umbra @('deploy', '--plan-only')).Code | Should -Be 2
+    }
+}
+
+Describe 'foundry provisioning (deploy with the terraform stub)' {
+    BeforeAll {
+        $script:TerraformStub = Join-Path $script:Fix 'terraform/windows'
+        if (-not $IsWindows) {
+            $script:TerraformStub = Join-Path $script:Out 'terraform'
+            $null = New-Item -ItemType Directory -Path $script:TerraformStub -Force
+            $stub = Join-Path $script:TerraformStub 'terraform'
+            Copy-Item -LiteralPath (Join-Path $script:Fix 'terraform/terraform') -Destination $stub
+            [IO.File]::SetUnixFileMode($stub, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
+        }
+        $script:TfLog = Join-Path $script:Out 'tf-calls.log'
+        $script:Prov = Join-Path $env:UMBRA_STATE_DIR 'foundry-provision.tfvars.json'
+        $script:ProvCfg = Join-Path $script:Out 'prov.yaml'
+        $script:TfEnv = @{ PATH = $script:TerraformStub + [IO.Path]::PathSeparator + $env:PATH; TF_STUB_LOG = $script:TfLog }
+        $script:Registered = @{ AZ_STUB_SCENARIO = 'registered' }
+        function Invoke-Deploy {
+            param([string[]]$ArgList, [hashtable]$Extra = @{})
+            [IO.File]::WriteAllText($script:TfLog, '')
+            $e = $script:TfEnv.Clone()
+            foreach ($k in $Extra.Keys) { $e[$k] = $Extra[$k] }
+            return Invoke-Umbra (@('deploy', '--skip-preflight', '--plan-only') + $ArgList) $e
+        }
+    }
+    It 'plans with every Foundry resource existing' {
+        $r = Invoke-Deploy @()
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^PASS +provision +resource group rg-ai-prod +exists - reused'
+        $r.Text | Should -Match '(?m)^PASS +provision +account my-foundry +exists in rg-ai-prod'
+        $r.Text | Should -Match '(?m)^PASS +provision +project my-foundry/my-project +exists - reused'
+        $r.Text | Should -Match '(?m)^PASS +provision +deployment my-foundry/gpt-4o-prod +production: exists - reused unchanged'
+        [IO.File]::ReadAllText($script:Prov) | Should -Match ([regex]::Escape('"deployments": [],'))
+        $calls = [IO.File]::ReadAllText($script:TfLog)
+        if ($IsWindows) {
+            # terraform.cmd -> pwsh -File splits "-var-file=C:\..." at the drive colon in the stub log
+            $calls | Should -Match '-var-file=.*foundry-provision\.tfvars\.json'
+        } else {
+            $calls.Contains("-var-file=$($script:Prov)") | Should -BeTrue
+        }
+        $calls | Should -Not -Match ' apply '
+    }
+    It 'fails before the plan when Fireworks.EnableDeploy is not registered' {
+        $t = [IO.File]::ReadAllText((Join-Path $script:Root 'config/umbra.config.yaml')).Replace('deployment_name: gpt-4o-prod', 'deployment_name: missing-prod')
+        $t = $t -creplace '(?m)^  deployment_name: gpt-4\.1$', "  deployment_name: missing-judge`n  model_name: gpt-4.1"
+        [IO.File]::WriteAllText($script:ProvCfg, $t)
+        (Invoke-Umbra @('candidates', 'add', '--config', $script:ProvCfg, '--id', 'fw-ds', '--type', 'fireworks-foundry', '--deployment', 'fw-ds',
+            '--model-name', 'FW-DeepSeek-V3', '--account-rg', 'rg-new', '--account', 'new-acct', '--project', 'p1', '--capacity', '20')).Code | Should -Be 0
+        $r = Invoke-Deploy @('--config', $script:ProvCfg)
+        $r.Code | Should -Be 1
+        $r.Text | Should -Match '(?m)^FAIL +provision +feature Fireworks.EnableDeploy +NotRegistered - needed by candidate fw-ds \(new-acct/fw-ds\)'
+        [IO.File]::ReadAllText($script:TfLog) | Should -Not -Match ' plan '
+    }
+    It 'hands missing production / judge deployments and a new candidate account to Terraform' {
+        [IO.File]::WriteAllText($env:AZ_STUB_LOG, '')
+        $r = Invoke-Deploy @('--config', $script:ProvCfg) $script:Registered
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^PASS +provision +feature Fireworks.EnableDeploy +Registered'
+        $r.Text | Should -Match '(?m)^INFO +provision +deployment my-foundry/missing-prod +production: missing - Terraform will create gpt-4o 2024-11-20'
+        $r.Text | Should -Match '(?m)^INFO +provision +deployment my-foundry/missing-judge +judge: missing - Terraform will create gpt-4.1 2025-04-14'
+        $r.Text | Should -Match '(?m)^INFO +provision +resource group rg-new +missing - Terraform will create it'
+        $r.Text | Should -Match '(?m)^INFO +provision +account new-acct +missing - Terraform will create it in rg-new'
+        $r.Text | Should -Match '(?m)^INFO +provision +project new-acct/p1 +missing - Terraform will create it'
+        $r.Text | Should -Match '(?m)^INFO +provision +deployment new-acct/fw-ds +candidate fw-ds: missing - Terraform will create FW-DeepSeek-V3 1 \(Fireworks\)'
+        $prov = [IO.File]::ReadAllText($script:Prov)
+        $prov.Contains('"resource_groups": ["rg-new"]') | Should -BeTrue
+        $prov.Contains('"accounts": ["new-acct"]') | Should -BeTrue
+        $prov.Contains('"projects": ["new-acct/p1"]') | Should -BeTrue
+        $prov.Contains('"deployments": ["my-foundry/missing-prod", "new-acct/fw-ds", "my-foundry/missing-judge"]') | Should -BeTrue
+        $prov.Contains('"model_versions": {"my-foundry/missing-prod": "2024-11-20", "new-acct/fw-ds": "1", "my-foundry/missing-judge": "2025-04-14"}') | Should -BeTrue
+        { $prov | ConvertFrom-Json } | Should -Not -Throw
+        [IO.File]::ReadAllText($env:AZ_STUB_LOG) | Should -Not -Match 'deployment create'
+    }
+    It 'sums the quota of the deployments being created' {
+        $r = Invoke-Umbra @('check', 'quota', '--config', $script:ProvCfg, '--region', 'swedencentral', '--brief') $script:Registered
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^PASS +quota +pool OpenAI.GlobalStandard.gpt-4o +requested 1 <= free 300 .* for production'
+        $r.Text | Should -Match '(?m)^PASS +quota +pool OpenAI.GlobalStandard.gpt-4.1 +requested 50 <= free 400 .* for judge'
+        $r.Text | Should -Match '(?m)^INFO +quota +foundry-mini +deployment gpt-4.1-mini already exists'
+        $r = Invoke-Umbra @('check', 'quota', '--config', $script:ProvCfg, '--region', 'spaincentral', '--brief') $script:Registered
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^PASS +quota +pool Fireworks.GlobalStandard.FW-DeepSeek-V3 +requested 20 <= free 100 .* for fw-ds'
+    }
+    It 'stops before the plan when a missing account has create: false' {
+        [IO.File]::WriteAllText($script:ProvCfg, [IO.File]::ReadAllText($script:ProvCfg).Replace("    project_name: p1`n", "    project_name: p1`n    create: false`n"))
+        $r = Invoke-Deploy @('--config', $script:ProvCfg) $script:Registered
+        $r.Code | Should -Be 1
+        $r.Text | Should -Match '(?m)^FAIL +provision +account new-acct +not found in rg-new and create: false'
+        [IO.File]::ReadAllText($script:TfLog) | Should -Not -Match ' plan '
+        (Invoke-Umbra @('check', 'foundry', '--config', $script:ProvCfg, '--name', 'new-acct', '--rg', 'rg-new') $script:Registered).Code | Should -Be 1
+    }
+    It 'reports an account deploy will create in check foundry' {
+        [IO.File]::WriteAllText($script:ProvCfg, [IO.File]::ReadAllText($script:ProvCfg).Replace("    create: false`n", ''))
+        $r = Invoke-Umbra @('check', 'foundry', '--config', $script:ProvCfg, '--name', 'new-acct', '--rg', 'rg-new') $script:Registered
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^INFO +foundry +exists +new-acct not found in rg-new - ./umbra.sh deploy will create it'
+        $r.Text | Should -Match '(?m)^PASS +foundry +fw-ds catalog'
+    }
+    It 'fails check foundry / check provider when the feature is not registered' {
+        $r = Invoke-Umbra @('check', 'foundry', '--config', $script:ProvCfg, '--name', 'new-acct', '--rg', 'rg-new')
+        $r.Code | Should -Be 1
+        $r.Text | Should -Match '(?m)^FAIL +foundry +feature Fireworks.EnableDeploy'
+        $r = Invoke-Umbra @('check', 'provider', '--config', $script:ProvCfg, '--provider', 'fireworks')
+        $r.Code | Should -Be 1
+        $r.Text | Should -Match '(?m)^FAIL +provider +feature Fireworks.EnableDeploy +NotRegistered - required for Fireworks models on Foundry'
+    }
+    It 'keeps a deployment owned by the Terraform state' {
+        $state = Join-Path $script:Out 'tf-state.txt'
+        [IO.File]::WriteAllText($state, "azurerm_cognitive_deployment.production[0]`nmodule.core.azurerm_resource_group.this[0]`n")
+        $r = Invoke-Deploy @() @{ TF_STUB_STATE = $state }
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^INFO +provision +deployment my-foundry/gpt-4o-prod +production: created by UMBRA \(Terraform state\) - kept'
+        [IO.File]::ReadAllText($script:Prov).Contains('"deployments": ["my-foundry/gpt-4o-prod"]') | Should -BeTrue
+    }
+    It 'fails when terraform state list fails' {
+        $r = Invoke-Deploy @() @{ TF_STUB_STATE = (Join-Path $script:Out 'no-such-state.txt') }
+        $r.Code | Should -Be 1
+        $r.Text | Should -Match '(?m)^FAIL +deploy +terraform state'
+    }
+}
+
+Describe 'pricing update (Azure Retail Prices API stub)' {
+    It 'dry run, update and idempotence on the default configuration (flow maps)' {
+        $cfg = Copy-Config 'config/umbra.config.yaml' 'price.yaml'
+        $r = Invoke-Umbra @('pricing', 'update', '--config', $cfg, '--dry-run')
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^PASS +pricing +production +gpt-4o 2024-11-20 \(swedencentral, global\): already the official price'
+        $r.Text | Should -Match '(?m)^INFO +pricing +candidate foundry-mini +gpt-4.1-mini 2025-04-14 .*cached unset -> 0.10 \(dry run\)'
+        $r.Text | Should -Match '(?m)^INFO +pricing +candidate fw-llama +type external'
+        [IO.File]::ReadAllText($cfg) | Should -BeExactly ([IO.File]::ReadAllText((Join-Path $script:Root 'config/umbra.config.yaml')))
+        $r = Invoke-Umbra @('pricing', 'update', '-Config', $cfg)
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^PASS +pricing +config +2 pricing block\(s\) updated'
+        $text = [IO.File]::ReadAllText($cfg)
+        $text.Contains('    pricing: { input_per_1m: 0.40, output_per_1m: 1.60, cached_input_per_1m: 0.10 }') | Should -BeTrue
+        $text.Contains('  pricing: { input_per_1m: 2.00, output_per_1m: 8.00, cached_input_per_1m: 0.50 }') | Should -BeTrue
+        $text.Contains('# illustrative — replace with your contracted price') | Should -BeTrue
+        (Invoke-Umbra @('config', 'validate', '--config', $cfg)).Code | Should -Be 0
+        $r = Invoke-Umbra @('pricing', 'update', '--config', $cfg)
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^INFO +pricing +config +nothing to update'
+    }
+    It 'updates block pricing and Fireworks / Baseten on Foundry candidates of the example configuration' {
+        $cfg = Copy-Config 'config/umbra.config.example.yaml' 'price-ex.yaml'
+        $t = [IO.File]::ReadAllText($cfg) -creplace '(?m)^    input_per_1m: 2\.50 ', '    input_per_1m: 9.99 '
+        [IO.File]::WriteAllText($cfg, ($t -creplace '(?m)model_name: gpt-4\.1-mini$', 'model_name: gpt-4.1-nano'))
+        $r = Invoke-Umbra @('pricing', 'update', '--config', $cfg)
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^WARN +pricing +candidate foundry-mini +no official global price for gpt-4.1-nano'
+        $r.Text | Should -Match '(?m)^PASS +pricing +candidate fw-deepseek +FW-DeepSeek-V3 1 \(swedencentral, global\): in 0.90 -> 1.14, out 0.90 -> 4.56, no cached-input price published'
+        $r.Text | Should -Match '(?m)^PASS +pricing +candidate bt-glm +B10-GLM-5.3 1 .*in 0.60 -> 1.40, out 2.20 -> 4.40, cached unset -> 0.14'
+        $r.Text | Should -Match '(?m)^INFO +pricing +candidate ft-mini +type custom-foundry'
+        $text = [IO.File]::ReadAllText($cfg)
+        $text.Contains('    input_per_1m: 2.50                # price per 1M input tokens') | Should -BeTrue
+        $text.Contains('    cached_input_per_1m: 1.25         # optional') | Should -BeTrue
+        (Invoke-Umbra @('config', 'validate', '--config', $cfg)).Code | Should -Be 0
     }
 }
 

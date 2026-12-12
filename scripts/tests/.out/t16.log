@@ -1,0 +1,13 @@
+Usage: ./umbra.sh config validate [--config <file>] [--output table|json]
+
+Validates the configuration file natively (no Python, no yq) against the rules of config/umbra.schema.json:
+required sections and keys, candidate fields per type, enums, numeric ranges (e.g. sampling_percent 0-100),
+patterns, unique candidate ids and unknown keys. Warns about placeholders and unpriced models.
+
+Flags
+  --config <file>   Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>    table | json
+  --no-color        Disable colours
+  --help            This help
+
+Exit codes: 0 valid (warnings allowed), 1 invalid, 2 file missing / unparsable

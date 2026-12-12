@@ -4,7 +4,8 @@
     Fake Azure CLI for the Pester tests on Windows (PowerShell port of scripts/tests/fixtures/bin/az).
 .DESCRIPTION
     On Linux / macOS the Bash stub scripts/tests/fixtures/bin/az is found on PATH by pwsh and used directly. On Windows
-    az.cmd (next to this file) forwards to this script. Same lookup table (scripts/tests/fixtures/az-map*.tsv), same
+    az.cmd (next to this file) forwards to this script. A distinct basename keeps PowerShell from invoking it in-process.
+    Same lookup table (scripts/tests/fixtures/az-map*.tsv), same
     fixtures, same JSON conversion of .tsv fixtures (rows / list / scalar / raw).
 #>
 Set-StrictMode -Version Latest
@@ -20,10 +21,10 @@ function ConvertTo-StubJson {
     $lines = @($Text -split "`r?`n" | Where-Object { $_ -ne '' })
     switch ($Shape) {
         'scalar' { return (ConvertTo-Json -InputObject ([string]($lines | Select-Object -First 1)) -Compress) }
-        'list' { return (ConvertTo-Json -InputObject ([string[]]$lines) -Compress -AsArray) }
+        'list' { return (ConvertTo-Json -InputObject ([string[]]$lines) -Compress) }
         'rows' {
             $rows = foreach ($l in $lines) { , ([string[]]$l.Split("`t")) }
-            return (ConvertTo-Json -InputObject @($rows) -Compress -Depth 5 -AsArray)
+            return (ConvertTo-Json -InputObject @($rows) -Compress -Depth 5)
         }
         default { return $Text }
     }

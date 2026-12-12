@@ -1,0 +1,12 @@
+a:
+  b: "x # not a comment"   # comment
+  'c d': 'it''s'
+  e: [1, "two, three", {f: g, h: [i, j]}]
+list:
+- x
+- y: 1
+  z:
+    - p
+    - q: r
+      s: t
+url: https://a.b/c?d=e#frag

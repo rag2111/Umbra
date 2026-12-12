@@ -117,23 +117,23 @@ def build_provider(candidate: Candidate, mock: bool = False) -> Provider:
             return Provider(candidate.id, ctype, url, _secret_header("api-key", secret))
         return Provider(candidate.id, ctype, url, _bearer_entra)
 
+    if ctype not in ("external", "custom-foundry"):
+        raise ValueError(f"candidate {candidate.id}: unsupported provider type {ctype!r}")
+    # OpenAI-compatible endpoint (external, or custom-foundry on managed compute). Default auth matches Terraform:
+    # "Authorization: Bearer <secret api_key_secret, default <id>-api-key>"; an auth map picks another header.
     url = candidate.base_url + "/chat/completions"
-    if ctype in ("fireworks", "external"):
-        return Provider(candidate.id, ctype, url, _secret_header("Authorization", candidate.api_key_secret, "Bearer "))
-    if ctype == "baseten":
-        # Baseten's OpenAI-compatible endpoints accept "Authorization: Bearer <key>" (what the OpenAI SDK sends).
-        return Provider(candidate.id, ctype, url, _secret_header("Authorization", candidate.api_key_secret, "Bearer "))
-    if ctype == "selfhosted":
-        auth = candidate.auth
-        if isinstance(auth, dict):
-            header = str(auth.get("header") or "Authorization")
-            if header.lower() == "none" or not auth.get("secret"):
-                return Provider(candidate.id, ctype, url)
-            return Provider(candidate.id, ctype, url, _secret_header(header, str(auth["secret"]), str(auth.get("prefix") or "")))
-        if candidate.api_key_secret and str(auth).lower() != "none":
-            return Provider(candidate.id, ctype, url, _secret_header("Authorization", candidate.api_key_secret, "Bearer "))
+    auth = candidate.auth
+    if isinstance(auth, dict):
+        header = str(auth.get("header") or "Authorization")
+        secret = str(auth.get("secret") or candidate.api_key_secret or f"{candidate.id}-api-key")
+        if header.lower() == "none":
+            return Provider(candidate.id, ctype, url)
+        prefix = auth["prefix"] if "prefix" in auth else "Bearer "
+        return Provider(candidate.id, ctype, url, _secret_header(header, secret, str(prefix or "")))
+    if str(auth).lower() == "none":
         return Provider(candidate.id, ctype, url)
-    raise ValueError(f"candidate {candidate.id}: unsupported provider type {ctype!r}")
+    secret = candidate.api_key_secret or f"{candidate.id}-api-key"
+    return Provider(candidate.id, ctype, url, _secret_header("Authorization", secret, "Bearer "))
 
 
 # ------------------------------------------------------------------------------------------- mock

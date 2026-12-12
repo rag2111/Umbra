@@ -42,6 +42,7 @@ function Reset-UmbraState {
     $script:Az = [pscustomobject]@{ LoggedIn = $false; SubscriptionId = ''; SubscriptionName = ''; Tenant = ''; User = ''; UserType = ''; State = '' }
     $script:AccountLocations = @{}
     $script:Catalog = @{}
+    $script:FeatureStates = [System.Collections.Generic.Dictionary[string, string]]::new()
     $script:TempFiles = [System.Collections.Generic.List[string]]::new()
     $script:LastAz = $null
     Reset-UmbraConfig
@@ -957,20 +958,82 @@ function Find-UmbraCandidate {
 
 function Test-UmbraCandidateEnabled { param([int]$Index) return (Get-UmbraConfigBool "candidates.$Index.enabled" 'true') -eq 'true' }
 
-function Test-UmbraCandidateFoundry {
+# Candidate types: foundry | fireworks-foundry | baseten-foundry (Foundry deployments UMBRA can create),
+# custom-foundry (existing Foundry deployment, or managed compute endpoint with base_url) and external.
+$script:CandidateTypes = [string[]]@('foundry', 'fireworks-foundry', 'baseten-foundry', 'custom-foundry', 'external')
+$script:FoundryProvisionedTypes = [string[]]@('foundry', 'fireworks-foundry', 'baseten-foundry')
+
+function Get-UmbraCandidateTypeList { return , [string[]]$script:CandidateTypes }
+function Get-UmbraProvisionedTypeList { return , [string[]]$script:FoundryProvisionedTypes }
+
+function Test-UmbraCandidateProvisioned {
     param([int]$Index)
-    $t = Get-UmbraCandidateValue $Index 'type'
-    $h = Get-UmbraCandidateValue $Index 'hosting' 'direct'
-    return ($t -eq 'foundry' -or ($t -eq 'fireworks' -and $h -eq 'foundry'))
+    return ($script:FoundryProvisionedTypes -ccontains (Get-UmbraCandidateValue $Index 'type'))
+}
+
+function Test-UmbraCandidateFoundry {
+    <# called through a Foundry account (deployment name as model) #>
+    param([int]$Index)
+    if (Test-UmbraCandidateProvisioned $Index) { return $true }
+    return ((Get-UmbraCandidateValue $Index 'type') -ceq 'custom-foundry' -and -not (Get-UmbraCandidateValue $Index 'base_url'))
 }
 
 function Get-UmbraCandidateAccount { param([int]$Index) return Get-UmbraCandidateValue $Index 'foundry_account_name' (Get-UmbraConfigValue 'production.foundry_account_name') }
 function Get-UmbraCandidateResourceGroup { param([int]$Index) return Get-UmbraCandidateValue $Index 'foundry_resource_group' (Get-UmbraConfigValue 'production.foundry_resource_group') }
+function Get-UmbraCandidateProject { param([int]$Index) return Get-UmbraCandidateValue $Index 'project_name' (Get-UmbraConfigValue 'production.project_name') }
+function Get-UmbraCandidateLocation { param([int]$Index) return Get-UmbraCandidateValue $Index 'location' (Get-UmbraProductionLocation) }
+function Get-UmbraProductionLocation { return Get-UmbraConfigValue 'production.location' (Get-UmbraConfigValue 'umbra.location') }
+
+function Test-UmbraCandidateCreate {
+    <# create: true (default) lets deploy create missing Foundry resources (provisioned types only) #>
+    param([int]$Index)
+    return ((Test-UmbraCandidateProvisioned $Index) -and (Get-UmbraConfigBool "candidates.$Index.create" 'true') -eq 'true')
+}
+
+function Get-UmbraCandidateFormat {
+    <# catalog model format (model_format, else per type) #>
+    param([int]$Index)
+    $f = Get-UmbraCandidateValue $Index 'model_format'
+    if ($f) { return $f }
+    switch -CaseSensitive (Get-UmbraCandidateValue $Index 'type') {
+        'fireworks-foundry' { return 'Fireworks' }
+        'baseten-foundry' { return 'Baseten' }
+        default { return 'OpenAI' }
+    }
+}
+
+function Get-UmbraCandidateProvider {
+    <# provider family: fireworks | baseten | external | foundry #>
+    param([int]$Index)
+    $u = (Get-UmbraCandidateValue $Index 'base_url').ToLowerInvariant()
+    switch -CaseSensitive (Get-UmbraCandidateValue $Index 'type') {
+        'fireworks-foundry' { return 'fireworks' }
+        'baseten-foundry' { return 'baseten' }
+        'external' {
+            if ($u.Contains('fireworks.ai')) { return 'fireworks' }
+            if ($u.Contains('baseten.co')) { return 'baseten' }
+            return 'external'
+        }
+        default { return 'foundry' }
+    }
+}
 
 function Get-UmbraCandidateSecret {
+    <# Key Vault secret name holding the candidate's API key ('' = keyless / no auth); same rules as Terraform #>
     param([int]$Index)
-    $s = Get-UmbraCandidateValue $Index 'api_key_secret'
-    if (-not $s -and (Get-UmbraConfigKind "candidates.$Index.auth") -eq 'map') { $s = Get-UmbraCandidateValue $Index 'auth.secret' }
+    $auth = Get-UmbraCandidateValue $Index 'auth'
+    if (Test-UmbraCandidateFoundry $Index) {
+        if ($auth -ceq 'key') { return Get-UmbraCandidateValue $Index 'api_key_secret' "$(Get-UmbraCandidateValue $Index 'id')-api-key" }
+        return ''
+    }
+    if ($auth -ceq 'none') { return '' }
+    $s = ''
+    if ((Get-UmbraConfigKind "candidates.$Index.auth") -eq 'map') {
+        if ((Get-UmbraCandidateValue $Index 'auth.header').ToLowerInvariant() -eq 'none') { return '' }
+        $s = Get-UmbraCandidateValue $Index 'auth.secret'
+    }
+    if (-not $s) { $s = Get-UmbraCandidateValue $Index 'api_key_secret' }
+    if (-not $s) { $s = "$(Get-UmbraCandidateValue $Index 'id')-api-key" }
     return $s
 }
 
@@ -1009,9 +1072,24 @@ function Get-UmbraProviderKeyEnv {
     switch ($Provider) {
         'fireworks' { return 'FIREWORKS_API_KEY' }
         'baseten' { return 'BASETEN_API_KEY' }
-        'selfhosted' { return 'SELFHOSTED_API_KEY' }
+        'external' { return 'EXTERNAL_API_KEY' }
         default { return '' }
     }
+}
+
+function Get-UmbraProviderLabel {
+    param([string]$Provider)
+    switch -CaseSensitive ($Provider) {
+        'fireworks' { return 'Fireworks' }
+        'baseten' { return 'Baseten' }
+        default { return $Provider }
+    }
+}
+
+function Get-UmbraProviderFeature {
+    <# subscription feature for <provider>-foundry #>
+    param([string]$Provider)
+    return "$(Get-UmbraProviderLabel $Provider).EnableDeploy"
 }
 
 function Get-UmbraEnvValue {
@@ -1138,7 +1216,7 @@ function Get-UmbraCatalog {
 
 function Get-UmbraListItem {
     param([AllowEmptyString()][string]$List, [int]$Index)
-    $a = if ($List) { $List.Split(',') } else { @() }
+    $a = @(if ($List) { $List.Split(',') })
     if ($Index -ge $a.Count) { return '' }
     $v = $a[$Index]
     if ($v -eq 'null' -or $v -eq 'None') { return '' }
@@ -1253,6 +1331,320 @@ function Test-UmbraCatalogModel {
         }
     }
     $res.Blocking = $blocking
+    return $res
+}
+
+# ------------------------------------------------------------------------------------------------------------------
+# Foundry provisioning (production type foundry, foundry / fireworks-foundry / baseten-foundry candidates and the
+# judge type foundry)
+# ------------------------------------------------------------------------------------------------------------------
+function Get-UmbraJudgeAccount { return Get-UmbraConfigValue 'judge.foundry_account_name' (Get-UmbraConfigValue 'production.foundry_account_name') }
+function Get-UmbraJudgeResourceGroup { return Get-UmbraConfigValue 'judge.foundry_resource_group' (Get-UmbraConfigValue 'production.foundry_resource_group') }
+
+function Get-UmbraFoundryTarget {
+    <#
+    .SYNOPSIS
+        foundry_targets_load: list (production, provisioned candidates, judge) of { Role; Address; ResourceGroup;
+        Account; Project; Location; Deployment; Model; Format; Version; Sku; Capacity; Create ('true'|'false') }.
+        Address = Terraform address of the deployment when UMBRA owns it.
+    #>
+    $targets = [System.Collections.Generic.List[object]]::new()
+    if ((Get-UmbraConfigValue 'production.type' 'foundry') -ceq 'foundry') {
+        $targets.Add([pscustomobject]@{
+                Role = 'production'; Address = 'azurerm_cognitive_deployment.production[0]'
+                ResourceGroup = (Get-UmbraConfigValue 'production.foundry_resource_group'); Account = (Get-UmbraConfigValue 'production.foundry_account_name')
+                Project = (Get-UmbraConfigValue 'production.project_name'); Location = (Get-UmbraProductionLocation)
+                Deployment = (Get-UmbraConfigValue 'production.deployment_name'); Model = (Get-UmbraConfigValue 'production.model_name')
+                Format = (Get-UmbraConfigValue 'production.model_format' 'OpenAI'); Version = (Get-UmbraConfigValue 'production.model_version')
+                Sku = (Get-UmbraConfigValue 'production.sku' 'GlobalStandard'); Capacity = (Get-UmbraConfigValue 'production.capacity' '1')
+                Create = (Get-UmbraConfigBool 'production.create' 'true')
+            })
+    }
+    $n = Get-UmbraCandidateCount
+    for ($i = 0; $i -lt $n; $i++) {
+        if (-not (Test-UmbraCandidateEnabled $i) -or -not (Test-UmbraCandidateProvisioned $i)) { continue }
+        $id = Get-UmbraCandidateValue $i 'id'
+        $targets.Add([pscustomobject]@{
+                Role = "candidate $id"; Address = "module.candidates.azurerm_cognitive_deployment.candidate[`"$id`"]"
+                ResourceGroup = (Get-UmbraCandidateResourceGroup $i); Account = (Get-UmbraCandidateAccount $i)
+                Project = (Get-UmbraCandidateProject $i); Location = (Get-UmbraCandidateLocation $i)
+                Deployment = (Get-UmbraCandidateValue $i 'deployment_name'); Model = (Get-UmbraCandidateValue $i 'model_name')
+                Format = (Get-UmbraCandidateFormat $i); Version = (Get-UmbraCandidateValue $i 'model_version')
+                Sku = (Get-UmbraCandidateValue $i 'sku' 'GlobalStandard'); Capacity = (Get-UmbraCandidateValue $i 'capacity' '50')
+                Create = $(if (Test-UmbraCandidateCreate $i) { 'true' } else { 'false' })
+            })
+    }
+    # Judge: skipped when it uses the same deployment as production or a candidate (that target covers it).
+    if ((Get-UmbraConfigValue 'judge.type') -ceq 'foundry') {
+        $jacct = Get-UmbraJudgeAccount; $jdep = Get-UmbraConfigValue 'judge.deployment_name'
+        foreach ($t in $targets) { if ("$($t.Account)/$($t.Deployment)" -ceq "$jacct/$jdep") { return , $targets } }
+        $targets.Add([pscustomobject]@{
+                Role = 'judge'; Address = 'azurerm_cognitive_deployment.judge[0]'
+                ResourceGroup = (Get-UmbraJudgeResourceGroup); Account = $jacct
+                Project = (Get-UmbraConfigValue 'judge.project_name' (Get-UmbraConfigValue 'production.project_name'))
+                Location = (Get-UmbraConfigValue 'judge.location' (Get-UmbraProductionLocation)); Deployment = $jdep
+                Model = (Get-UmbraConfigValue 'judge.model_name' (Get-UmbraConfigValue 'judge.model' $jdep))
+                Format = (Get-UmbraConfigValue 'judge.model_format' 'OpenAI'); Version = (Get-UmbraConfigValue 'judge.model_version')
+                Sku = (Get-UmbraConfigValue 'judge.sku' 'GlobalStandard'); Capacity = (Get-UmbraConfigValue 'judge.capacity' '50')
+                Create = (Get-UmbraConfigBool 'judge.create' 'true')
+            })
+    }
+    return , $targets
+}
+
+function Get-UmbraFormatFeature {
+    <# format_feature: subscription feature needed to deploy a model format on Foundry ('' = none) #>
+    param([AllowEmptyString()][string]$Format)
+    switch ($Format.ToLowerInvariant()) {
+        'fireworks' { return 'Fireworks.EnableDeploy' }
+        'baseten' { return 'Baseten.EnableDeploy' }
+        default { return '' }
+    }
+}
+
+function Test-UmbraFoundryFeature {
+    <# foundry_feature_check: PASS when the feature is Registered ($true), FAIL otherwise ($false); state cached per feature #>
+    param([string]$Area, [string]$Feature, [string]$Label)
+    if (-not $script:FeatureStates.ContainsKey($Feature)) {
+        $r = Invoke-UmbraAz @('feature', 'show', '--namespace', 'Microsoft.CognitiveServices', '--name', $Feature, '--query', 'properties.state', '-o', 'json')
+        $script:FeatureStates[$Feature] = if ($r.Ok) { ConvertTo-UmbraText $r.Data } else { 'NotRegistered' }
+    }
+    $st = $script:FeatureStates[$Feature]
+    $prov = $Feature.Split('.')[0].ToLowerInvariant()
+    if ($st -ceq 'Registered') {
+        Add-UmbraResult PASS $Area "feature $Feature" "Registered - needed by $Label"
+        return $true
+    }
+    $stText = if ($st) { $st } else { 'NotRegistered' }
+    Add-UmbraResult FAIL $Area "feature $Feature" "$stText - needed by ${Label}: ./umbra.sh provider register --provider $prov --wait"
+    return $false
+}
+
+function Test-UmbraFoundryCreateAllowed {
+    <# _fp_create_allowed: any target whose <Field> equals <Value> (and, when given, whose account is <Account>) has create: true #>
+    param([object]$Targets, [string]$Field, [AllowEmptyString()][string]$Value, [AllowEmptyString()][string]$Account = '')
+    foreach ($t in $Targets) {
+        if ($t.$Field -ceq $Value -and $t.Create -eq 'true' -and (-not $Account -or $t.Account -ceq $Account)) { return $true }
+    }
+    return $false
+}
+
+function ConvertTo-UmbraJsonList {
+    <# _fp_json_list: ["a", "b"] #>
+    param([AllowNull()][AllowEmptyCollection()][string[]]$Item)
+    if ($null -eq $Item) { $Item = @() }
+    return '[' + [string]::Join(', ', [string[]]@(foreach ($x in $Item) { ConvertTo-UmbraJsonString $x })) + ']'
+}
+
+function Get-FpValue {
+    param([System.Collections.Generic.Dictionary[string, string]]$Dict, [string]$Key)
+    if ($Dict.ContainsKey($Key)) { return $Dict[$Key] }
+    return ''
+}
+
+function Invoke-UmbraFoundryProvisionPlan {
+    <#
+    .SYNOPSIS
+        foundry_provision_plan: checks every resource group, account, project and deployment of the Foundry targets.
+        Existing ones are reused (Terraform only reads them), ones already in the Terraform state stay owned by UMBRA,
+        missing ones are created by Terraform when their target has create: true (FAIL otherwise). Missing deployments
+        are validated against the region's model catalog. Writes {"foundry_provision": {...}} to -Path (same text as
+        common.sh). Returns { Ok; New } (New = resources to create now).
+    #>
+    param([Parameter(Mandatory)][string]$Path, [AllowEmptyString()][string]$State = '')
+    $area = 'provision'
+    $res = [pscustomobject]@{ Ok = $false; New = 0 }
+    $targets = Get-UmbraFoundryTarget
+    $inState = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($l in ($State -split "`r?`n")) { if ($l) { $null = $inState.Add($l) } }
+
+    $ok = $true
+    foreach ($t in $targets) {
+        if (-not $t.ResourceGroup -or -not $t.Account -or -not $t.Deployment -or -not $t.Model) {
+            Add-UmbraResult FAIL $area $t.Role 'needs foundry_resource_group, foundry_account_name, deployment_name and model_name'
+            $ok = $false
+        }
+    }
+    if (-not $ok) { return $res }
+
+    $new = 0
+    $cRg = [System.Collections.Generic.List[string]]::new(); $cAcct = [System.Collections.Generic.List[string]]::new()
+    $cProj = [System.Collections.Generic.List[string]]::new(); $cDep = [System.Collections.Generic.List[string]]::new()
+    $vers = [System.Collections.Generic.List[string[]]]::new()
+    $rgSt = [System.Collections.Generic.Dictionary[string, string]]::new(); $acctSt = [System.Collections.Generic.Dictionary[string, string]]::new()
+    $acctLoc = [System.Collections.Generic.Dictionary[string, string]]::new(); $acctPm = [System.Collections.Generic.Dictionary[string, string]]::new()
+    $projSt = [System.Collections.Generic.Dictionary[string, string]]::new(); $depSt = [System.Collections.Generic.Dictionary[string, string]]::new()
+    $umbraRg = Get-UmbraConfigValue 'umbra.resource_group.name'
+    $gone = @('create', 'missing', 'error')
+
+    # resource groups -------------------------------------------------------------------------------------------
+    foreach ($t in $targets) {
+        $rg = $t.ResourceGroup
+        if ($rgSt.ContainsKey($rg)) { continue }
+        if ($rg -ceq $umbraRg) {
+            $rgSt[$rg] = 'umbra'; Add-UmbraResult INFO $area "resource group $rg" 'UMBRA resource group (umbra.resource_group)'
+            continue
+        }
+        if ($inState.Contains("azurerm_resource_group.foundry[`"$rg`"]")) {
+            $rgSt[$rg] = 'managed'; $cRg.Add($rg); Add-UmbraResult INFO $area "resource group $rg" 'created by UMBRA (Terraform state) - kept'
+            continue
+        }
+        $r = Invoke-UmbraAz @('group', 'exists', '-n', $rg, '-o', 'json')
+        if (-not $r.Ok) {
+            Add-UmbraResult FAIL $area "resource group $rg" "could not check: $(Get-UmbraAzErrorSummary $r)"; $ok = $false; $rgSt[$rg] = 'error'
+        } elseif ((ConvertTo-UmbraText $r.Data).ToLowerInvariant() -eq 'true') {
+            $rgSt[$rg] = 'existing'; Add-UmbraResult PASS $area "resource group $rg" 'exists - reused'
+        } elseif (Test-UmbraFoundryCreateAllowed $targets 'ResourceGroup' $rg) {
+            $rgSt[$rg] = 'create'; $cRg.Add($rg); $new++
+            Add-UmbraResult INFO $area "resource group $rg" "missing - Terraform will create it in $($t.Location)"
+        } else {
+            $rgSt[$rg] = 'missing'; Add-UmbraResult FAIL $area "resource group $rg" 'not found and create: false - create it or set create: true'; $ok = $false
+        }
+    }
+
+    # accounts --------------------------------------------------------------------------------------------------
+    foreach ($t in $targets) {
+        $acct = $t.Account; $rg = $t.ResourceGroup
+        if ($acctSt.ContainsKey($acct)) { continue }
+        if ($inState.Contains("azurerm_cognitive_account.foundry[`"$acct`"]")) {
+            $acctSt[$acct] = 'managed'; $acctLoc[$acct] = $t.Location; $acctPm[$acct] = 'true'; $cAcct.Add($acct)
+            Add-UmbraResult INFO $area "account $acct" 'created by UMBRA (Terraform state) - kept'
+            continue
+        }
+        if ((Get-FpValue $rgSt $rg) -notin $gone) {
+            $r = Invoke-UmbraAz @('cognitiveservices', 'account', 'show', '-n', $acct, '-g', $rg, '--query', '[location, to_string(properties.allowProjectManagement)]', '-o', 'json')
+            if ($r.Ok) {
+                $l = ConvertTo-UmbraList $r.Data
+                $acctSt[$acct] = 'existing'; $acctLoc[$acct] = Get-UmbraCell $l 0; $acctPm[$acct] = (Get-UmbraCell $l 1).ToLowerInvariant()
+                Add-UmbraResult PASS $area "account $acct" "exists in $rg ($($acctLoc[$acct])) - reused unchanged"
+                continue
+            }
+            if (-not (Test-UmbraAzNotFound $r)) {
+                Add-UmbraResult FAIL $area "account $acct" "could not read $acct in ${rg}: $(Get-UmbraAzErrorSummary $r)"; $ok = $false; $acctSt[$acct] = 'error'
+                continue
+            }
+        }
+        if (Test-UmbraFoundryCreateAllowed $targets 'Account' $acct) {
+            $acctSt[$acct] = 'create'; $acctLoc[$acct] = $t.Location; $acctPm[$acct] = 'true'; $cAcct.Add($acct); $new++
+            Add-UmbraResult INFO $area "account $acct" "missing - Terraform will create it in $rg ($($t.Location), kind AIServices, custom subdomain $acct)"
+        } else {
+            $acctSt[$acct] = 'missing'; Add-UmbraResult FAIL $area "account $acct" "not found in $rg and create: false - create it or set create: true"; $ok = $false
+        }
+    }
+
+    # projects --------------------------------------------------------------------------------------------------
+    foreach ($t in $targets) {
+        $proj = $t.Project; $acct = $t.Account; $rg = $t.ResourceGroup
+        if (-not $proj) { continue }
+        $key = "$acct/$proj"
+        if ($projSt.ContainsKey($key)) { continue }
+        if ($inState.Contains("azurerm_cognitive_account_project.foundry[`"$key`"]")) {
+            $projSt[$key] = 'managed'; $cProj.Add($key); Add-UmbraResult INFO $area "project $key" 'created by UMBRA (Terraform state) - kept'
+            continue
+        }
+        if ((Get-FpValue $acctSt $acct) -notin $gone) {
+            $r = Invoke-UmbraAz @('resource', 'show', '-g', $rg, '--namespace', 'Microsoft.CognitiveServices', '--parent', "accounts/$acct",
+                '--resource-type', 'projects', '-n', $proj, '--query', 'id', '-o', 'json')
+            if ($r.Ok) {
+                $projSt[$key] = 'existing'; Add-UmbraResult PASS $area "project $key" 'exists - reused'
+                continue
+            }
+            if (-not (Test-UmbraAzNotFound $r)) {
+                Add-UmbraResult FAIL $area "project $key" "could not read: $(Get-UmbraAzErrorSummary $r)"; $ok = $false; $projSt[$key] = 'error'
+                continue
+            }
+        }
+        $projSt[$key] = 'missing'
+        if (-not (Test-UmbraFoundryCreateAllowed $targets 'Project' $proj $acct)) {
+            Add-UmbraResult FAIL $area "project $key" 'not found and create: false - create it, remove project_name or set create: true'; $ok = $false
+        } elseif ((Get-FpValue $acctPm $acct) -ne 'true') {
+            Add-UmbraResult FAIL $area "project $key" "missing, but account $acct does not allow projects (allowProjectManagement false) - enable it, use another account or remove project_name"; $ok = $false
+        } else {
+            $projSt[$key] = 'create'; $cProj.Add($key); $new++
+            Add-UmbraResult INFO $area "project $key" 'missing - Terraform will create it'
+        }
+    }
+
+    # deployments -----------------------------------------------------------------------------------------------
+    foreach ($t in $targets) {
+        $acct = $t.Account; $rg = $t.ResourceGroup; $dep = $t.Deployment; $key = "$acct/$dep"; $role = $t.Role
+        if ($depSt.ContainsKey($key)) {
+            Add-UmbraResult FAIL $area "deployment $key" "${role}: deployment already used by another model - deployment names must be distinct"; $ok = $false
+            continue
+        }
+        if ($inState.Contains($t.Address)) {
+            $depSt[$key] = 'managed'; $cDep.Add($key)
+            if (-not $t.Version) {
+                $r = Invoke-UmbraAz @('cognitiveservices', 'account', 'deployment', 'show', '-n', $acct, '-g', $rg, '--deployment-name', $dep,
+                    '--query', 'properties.model.version', '-o', 'json')
+                if ($r.Ok) {
+                    $ver = ConvertTo-UmbraText $r.Data
+                    if ($ver) { $vers.Add([string[]]@($key, $ver)) }
+                }
+            }
+            Add-UmbraResult INFO $area "deployment $key" "${role}: created by UMBRA (Terraform state) - kept"
+            continue
+        }
+        if ((Get-FpValue $acctSt $acct) -notin $gone) {
+            $r = Invoke-UmbraAz @('cognitiveservices', 'account', 'deployment', 'show', '-n', $acct, '-g', $rg, '--deployment-name', $dep,
+                '--query', 'properties.provisioningState', '-o', 'json')
+            if ($r.Ok) {
+                $depSt[$key] = 'existing'; $st = ConvertTo-UmbraText $r.Data
+                if ($st -ceq 'Failed') {
+                    Add-UmbraResult FAIL $area "deployment $key" "${role}: exists but provisioning state is Failed - fix or delete it (UMBRA never modifies existing deployments)"; $ok = $false
+                } elseif ($st -and $st -cne 'Succeeded') {
+                    Add-UmbraResult WARN $area "deployment $key" "${role}: exists, provisioning state $st - reused unchanged"
+                } else {
+                    Add-UmbraResult PASS $area "deployment $key" "${role}: exists - reused unchanged"
+                }
+                continue
+            }
+            if (-not (Test-UmbraAzNotFound $r)) {
+                Add-UmbraResult FAIL $area "deployment $key" "${role}: could not read: $(Get-UmbraAzErrorSummary $r)"; $ok = $false; $depSt[$key] = 'error'
+                continue
+            }
+        }
+        $depSt[$key] = 'missing'
+        if ($t.Create -ne 'true') {
+            Add-UmbraResult FAIL $area "deployment $key" "${role}: not found and create: false - create it or set create: true"; $ok = $false
+            continue
+        }
+        if (-not (Test-UmbraInteger $t.Capacity) -or -not (Test-UmbraLessOrEqual '1' $t.Capacity)) {
+            Add-UmbraResult FAIL $area "deployment $key" "${role}: capacity must be an integer >= 1"; $ok = $false
+            continue
+        }
+        $feat = Get-UmbraFormatFeature $t.Format
+        if ($feat -and -not (Test-UmbraFoundryFeature -Area $area -Feature $feat -Label "$role ($key)")) {
+            $ok = $false
+            continue
+        }
+        $loc = Get-FpValue $acctLoc $acct
+        if (-not $loc) { $loc = $t.Location }
+        $cat = Test-UmbraCatalogModel -Area $area -Label "$role $dep" -Region $loc -Model $t.Model -Format $t.Format -Version $t.Version -Sku $t.Sku -Capacity $t.Capacity
+        if ($cat.Blocking -or -not $cat.Version) {
+            Add-UmbraResult FAIL $area "deployment $key" "${role}: cannot be created - resolve the catalog errors above"; $ok = $false
+            continue
+        }
+        $depSt[$key] = 'create'; $cDep.Add($key); $new++
+        if (-not $t.Version) { $vers.Add([string[]]@($key, $cat.Version)) }
+        Add-UmbraResult INFO $area "deployment $key" "${role}: missing - Terraform will create $($t.Model) $($cat.Version) ($($t.Format)) $($t.Sku) capacity $($t.Capacity)"
+    }
+
+    $vjson = [string]::Join(', ', [string[]]@(foreach ($v in $vers) { (ConvertTo-UmbraJsonString $v[0]) + ': ' + (ConvertTo-UmbraJsonString $v[1]) }))
+    $text = "{`n  `"foundry_provision`": {`n" +
+    "    `"resource_groups`": $(ConvertTo-UmbraJsonList $cRg.ToArray()),`n" +
+    "    `"accounts`": $(ConvertTo-UmbraJsonList $cAcct.ToArray()),`n" +
+    "    `"projects`": $(ConvertTo-UmbraJsonList $cProj.ToArray()),`n" +
+    "    `"deployments`": $(ConvertTo-UmbraJsonList $cDep.ToArray()),`n" +
+    "    `"model_versions`": {$vjson}`n  }`n}`n"
+    $dir = Split-Path -Parent $Path
+    if ($dir -and -not (Test-Path -LiteralPath $dir)) { $null = New-Item -ItemType Directory -Path $dir -Force }
+    [IO.File]::WriteAllText($Path, $text, [System.Text.UTF8Encoding]::new($false))
+    if ($ok) {
+        if ($new -gt 0) { Add-UmbraResult INFO $area 'summary' "$new Foundry resource(s) to create - written to $Path" }
+        else { Add-UmbraResult PASS $area 'summary' "every Foundry resource exists - written to $Path" }
+    }
+    $res.Ok = $ok; $res.New = $new
     return $res
 }
 

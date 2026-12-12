@@ -1,0 +1,22 @@
+Usage: ./umbra.sh check permissions [--assignee <object-id>] [--config <file>] [--output table|json]
+
+Checks the signed-in identity (az account show, az ad signed-in-user show / az ad sp show), the subscription,
+RBAC on the UMBRA resource group (or the subscription when resource_group.create is true), the APIM resource
+group and every Foundry resource group (az role assignment list --include-inherited --include-groups):
+  - deployment scope: Owner, or Contributor + User Access Administrator / Role Based Access Control Administrator
+  - Key Vault: Key Vault Secrets Officer (or Owner, who can grant it) to store provider API keys
+  - APIM: API Management Service Contributor (or Contributor / Owner) on the existing APIM resource group
+  - Foundry: Contributor (or Cognitive Services Contributor) to create missing accounts / projects / deployments
+    (create: true; a missing resource group is checked on the subscription), rights to grant roles to managed
+    identities, and Cognitive Services OpenAI User / User for keyless test calls and the judge
+and that the resource providers are registered (Microsoft.ApiManagement, CognitiveServices, EventHub, KeyVault,
+Storage, Web, App, OperationalInsights, Insights, DocumentDB when results_store is cosmos).
+
+Flags
+  --assignee <id>   Object id to check instead of the signed-in identity (e.g. a deployment service principal)
+  --config <file>   Configuration file (default config/umbra.config.yaml, env UMBRA_CONFIG)
+  --output <fmt>    table | json
+  --no-color        Disable colours
+  --help            This help
+
+Exit codes: 0 OK, 1 missing permission / provider, 2 az missing or not signed in

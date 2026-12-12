@@ -1,0 +1,3 @@
+FAIL  candidates   test                           candidate 'vllm-onprem' not found in /mnt/c/SourceCode/Umbra-kit/config/umbra.config.yaml
+
+Summary: 0 PASS, 0 WARN, 1 FAIL, 0 INFO

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # umbra check quota - Azure AI Foundry quota per usage pool and model catalog of a region, with requested
-# capacity (candidates with create: true) summed per pool and compared with the free quota (reference rule).
+# capacity (deployments deploy would create: production, candidates and judge with create: true) summed per pool and
+# compared with the free quota (reference rule).
 set -o pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 
@@ -10,8 +11,10 @@ Usage: ./umbra.sh check quota [--region <region>] [--filter <text>] [--brief] [-
 
 Lists the quota of a region (az cognitiveservices usage list: usage name, current value, limit, unit) and its
 model catalog (az cognitiveservices model list: name, version, format, SKUs, capacity default/max, retirement),
-then sums the capacity requested by candidates with create: true on accounts in that region per usage pool
-(e.g. OpenAI.GlobalStandard.gpt-4.1-mini) and compares it with the free quota (limit - current).
+then sums the capacity of the missing deployments deploy would create (production, foundry / fireworks-foundry /
+baseten-foundry candidates and the judge, with create: true) on accounts in that region - existing, or created in
+their location - per usage pool (e.g. OpenAI.GlobalStandard.gpt-4.1-mini) and compares it with the free quota
+(limit - current). Deployments that already exist are not counted.
 
 Flags
   --region, --location, -l <r>   Azure region (default umbra.location)
@@ -82,30 +85,24 @@ main() {
   # requested capacity per pool -----------------------------------------------------------------------------------
   local -A req=() req_ids=()
   local -a pools=()
-  local i n id acct arg loc
-  n=$(cand_count)
-  for ((i = 0; i < n; i++)); do
-    cand_is_foundry "$i" || continue
-    [[ "$(cfg_bool "candidates.$i.create" false)" == true ]] || continue
-    id=$(cand_get "$i" id); acct=$(cand_account "$i"); arg=$(cand_rg "$i")
+  local k id acct arg loc
+  foundry_targets_load
+  for ((k = 0; k < ${#T_ROLE[@]}; k++)); do
+    [[ "${T_CREATE[k]}" == true ]] || continue
+    id=${T_ROLE[k]#candidate }; acct=${T_ACCT[k]}; arg=${T_RG[k]}
+    [[ -z "$acct" || -z "$arg" ]] && continue
     loc=$(account_location "$acct" "$arg")
-    if [[ -z "$loc" ]]; then
-      warn quota "$id" "account $acct ($arg) not found - cannot determine its region"
-      continue
-    fi
+    [[ -z "$loc" ]] && loc=${T_LOC[k]}  # account not created yet: the region deploy creates it in
     [[ "${loc,,}" == "$region" ]] || continue
     local dep
-    dep=$(cand_get "$i" deployment_name)
+    dep=${T_DEP[k]}
     if grep -qxF -- "$dep" <<< "$(deployed_names "$acct" "$arg")"; then
       info quota "$id" "deployment $dep already exists on $acct - its capacity is already counted in current usage"
       continue
     fi
-    local fmt quiet=""
-    fmt=$(cand_get "$i" model_format)
-    [[ -z "$fmt" && "$(cand_get "$i" type)" == "fireworks" ]] && fmt=Fireworks
+    local quiet=""
     (( brief )) && quiet=quiet
-    catalog_check quota "$id" "$region" "$(cand_get "$i" model_name "$(cand_get "$i" model)")" "$fmt" \
-      "$(cand_get "$i" model_version)" "$(cand_get "$i" sku)" "$(cand_get "$i" capacity)" "$quiet"
+    catalog_check quota "$id" "$region" "${T_MODEL[k]}" "${T_FMT[k]}" "${T_VER[k]}" "${T_SKU[k]}" "${T_CAP[k]}" "$quiet"
     if [[ -z "$CAT_POOL" ]]; then
       (( brief )) && warn quota "$id" "model not resolvable in the $region catalog - see check foundry"
       continue

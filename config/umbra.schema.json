@@ -79,19 +79,48 @@
           "default": "foundry"
         },
         "foundry_account_name": {
-          "type": "string"
+          "type": "string",
+          "description": "Foundry (AIServices) account; created by deploy when missing and create is true."
         },
         "foundry_resource_group": {
-          "type": "string"
+          "type": "string",
+          "description": "Resource group of the account; created by deploy when missing and create is true."
         },
         "project_name": {
-          "type": "string"
+          "type": "string",
+          "description": "Optional Foundry project on the account; created by deploy when missing and create is true."
+        },
+        "location": {
+          "type": "string",
+          "description": "Region for a resource group / account / project created by deploy; defaults to umbra.location."
+        },
+        "create": {
+          "type": "boolean",
+          "default": true,
+          "description": "true = deploy creates the missing resource group, account, project and deployment; false = they must already exist."
         },
         "deployment_name": {
           "type": "string"
         },
         "model_name": {
           "type": "string"
+        },
+        "model_format": {
+          "type": "string",
+          "default": "OpenAI"
+        },
+        "model_version": {
+          "type": "string",
+          "description": "Used only when the deployment is created; defaults to the catalog default version."
+        },
+        "sku": {
+          "type": "string",
+          "default": "GlobalStandard"
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
         },
         "api_version": {
           "type": "string"
@@ -308,10 +337,12 @@
           "type": {
             "enum": [
               "foundry",
-              "fireworks",
-              "baseten",
-              "selfhosted"
-            ]
+              "fireworks-foundry",
+              "baseten-foundry",
+              "custom-foundry",
+              "external"
+            ],
+            "description": "foundry: Foundry catalog model | fireworks-foundry: Fireworks on Foundry | baseten-foundry: Baseten on Foundry | custom-foundry: existing fine-tuned deployment or self-hosted (managed compute) endpoint | external: any OpenAI-compatible endpoint (Fireworks, Baseten, vLLM ...)"
           },
           "enabled": {
             "type": "boolean",
@@ -325,7 +356,8 @@
           },
           "base_url": {
             "type": "string",
-            "pattern": "^https?://"
+            "pattern": "^https?://",
+            "description": "external, or custom-foundry served by a managed compute endpoint"
           },
           "api_key_secret": {
             "type": "string"
@@ -361,10 +393,20 @@
             ]
           },
           "foundry_account_name": {
-            "type": "string"
+            "type": "string",
+            "description": "Foundry account (Foundry types); defaults to production.foundry_account_name"
           },
           "foundry_resource_group": {
-            "type": "string"
+            "type": "string",
+            "description": "Resource group of the account (Foundry types); defaults to production.foundry_resource_group"
+          },
+          "project_name": {
+            "type": "string",
+            "description": "Foundry project (foundry / fireworks-foundry / baseten-foundry); defaults to production.project_name"
+          },
+          "location": {
+            "type": "string",
+            "description": "Region for resources created by deploy; defaults to production.location, then umbra.location"
           },
           "deployment_name": {
             "type": "string"
@@ -374,7 +416,8 @@
           },
           "create": {
             "type": "boolean",
-            "default": false
+            "default": true,
+            "description": "foundry / fireworks-foundry / baseten-foundry: true = deploy creates the missing resource group, account, project and deployment; false = they must exist"
           },
           "model_format": {
             "type": "string"
@@ -399,13 +442,6 @@
           },
           "api_version": {
             "type": "string"
-          },
-          "hosting": {
-            "enum": [
-              "direct",
-              "foundry"
-            ],
-            "default": "direct"
           },
           "timeout_seconds": {
             "type": "number",
@@ -529,13 +565,18 @@
             "if": {
               "properties": {
                 "type": {
-                  "const": "foundry"
+                  "enum": [
+                    "foundry",
+                    "fireworks-foundry",
+                    "baseten-foundry"
+                  ]
                 }
               }
             },
             "then": {
               "required": [
-                "deployment_name"
+                "deployment_name",
+                "model_name"
               ]
             }
           },
@@ -543,10 +584,41 @@
             "if": {
               "properties": {
                 "type": {
-                  "enum": [
-                    "baseten",
-                    "selfhosted"
+                  "const": "custom-foundry"
+                }
+              }
+            },
+            "then": {
+              "anyOf": [
+                {
+                  "required": [
+                    "base_url",
+                    "model"
                   ]
+                },
+                {
+                  "required": [
+                    "deployment_name"
+                  ]
+                }
+              ],
+              "not": {
+                "required": [
+                  "create"
+                ],
+                "properties": {
+                  "create": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "external"
                 }
               }
             },
@@ -554,40 +626,16 @@
               "required": [
                 "base_url",
                 "model"
-              ]
-            }
-          },
-          {
-            "if": {
-              "properties": {
-                "type": {
-                  "const": "fireworks"
-                },
-                "hosting": {
-                  "const": "foundry"
-                }
-              },
-              "required": [
-                "hosting"
-              ]
-            },
-            "then": {
-              "required": [
-                "deployment_name"
-              ]
-            },
-            "else": {
-              "if": {
+              ],
+              "not": {
+                "required": [
+                  "create"
+                ],
                 "properties": {
-                  "type": {
-                    "const": "fireworks"
+                  "create": {
+                    "const": true
                   }
                 }
-              },
-              "then": {
-                "required": [
-                  "model"
-                ]
               }
             }
           }
@@ -610,10 +658,57 @@
           ]
         },
         "foundry_account_name": {
-          "type": "string"
+          "type": "string",
+          "description": "type foundry: Foundry account of the judge deployment; defaults to production.foundry_account_name; created when missing (create: true)"
+        },
+        "foundry_resource_group": {
+          "type": "string",
+          "description": "type foundry: resource group of the account; defaults to production.foundry_resource_group; created when missing"
+        },
+        "project_name": {
+          "type": "string",
+          "description": "type foundry: Foundry project; defaults to production.project_name; created when missing"
+        },
+        "location": {
+          "type": "string",
+          "description": "type foundry: region for resources deploy creates; defaults to production.location, then umbra.location"
+        },
+        "create": {
+          "type": "boolean",
+          "default": true,
+          "description": "type foundry: true = deploy creates the missing resource group, account, project and deployment; false = they must exist"
         },
         "deployment_name": {
           "type": "string"
+        },
+        "model_name": {
+          "type": "string",
+          "description": "type foundry: catalog model deployed when the deployment is created; defaults to model, then deployment_name"
+        },
+        "model_format": {
+          "type": "string",
+          "default": "OpenAI"
+        },
+        "model_version": {
+          "type": "string",
+          "description": "Used only when the deployment is created; defaults to the catalog default version"
+        },
+        "sku": {
+          "enum": [
+            "Standard",
+            "GlobalStandard",
+            "DataZoneStandard",
+            "ProvisionedManaged",
+            "GlobalProvisionedManaged",
+            "DataZoneProvisionedManaged",
+            "GlobalBatch"
+          ],
+          "default": "GlobalStandard"
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 50
         },
         "model": {
           "type": "string"
@@ -641,6 +736,46 @@
         "workers": {
           "type": "integer",
           "minimum": 1
+        },
+        "pricing": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "input_per_1m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "output_per_1m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cached_input_per_1m": {
+              "type": "number",
+              "minimum": 0
+            },
+            "per_hour": {
+              "type": "number",
+              "minimum": 0
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "input_per_1m",
+                "output_per_1m"
+              ]
+            },
+            {
+              "required": [
+                "per_hour"
+              ]
+            }
+          ],
+          "description": "Official price of the judge model (informational; written by ./umbra.sh pricing update). Not part of candidate savings."
         }
       }
     },

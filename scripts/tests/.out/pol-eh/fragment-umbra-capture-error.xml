@@ -1,0 +1,31 @@
+<fragment>
+	<!--
+	  UMBRA policy fragment: umbra-capture-error        (ON-ERROR of the UMBRA API / your LLM API)
+	  Logs failed sampled calls (timeouts, backend errors, policy errors) so error rates are measured too.
+	-->
+	<choose>
+		<when condition="@(context.Variables.GetValueOrDefault<bool>("umbraShadow", false) || context.Variables.GetValueOrDefault<string>("umbraKind", "") == "candidate")">
+			<log-to-eventhub logger-id="umbra-capture-logger" partition-key="@(context.Variables.GetValueOrDefault<string>("umbraCorrelationId", context.RequestId.ToString()))">@{
+				var kind = context.Variables.GetValueOrDefault<string>("umbraKind", "production");
+				var req = context.Variables.GetValueOrDefault<string>("umbraShadowBody", "");
+				int max = int.Parse("{{umbra-max-body-chars}}");
+				var rec = new JObject();
+				rec["schema"] = kind == "candidate" ? "umbra-capture/v1" : "umbra-request/v1";
+				rec["role"] = kind == "candidate" ? "candidate" : "production";
+				rec["correlation_id"] = context.Variables.GetValueOrDefault<string>("umbraCorrelationId", context.RequestId.ToString());
+				rec["request_id"] = context.RequestId.ToString();
+				rec["case_id"] = context.Variables.GetValueOrDefault<string>("umbraCaseId", "");
+				rec["timestamp"] = DateTime.UtcNow.ToString("o");
+				rec["model_id"] = kind == "candidate" ? context.Request.Headers.GetValueOrDefault("x-umbra-candidate-id", "unknown") : "production";
+				rec["model"] = context.Variables.GetValueOrDefault<string>("umbraModel", "unknown");
+				rec["status"] = context.Response != null ? context.Response.StatusCode : 500;
+				var lat = new JObject();
+				lat["total_ms"] = Math.Round(context.Elapsed.TotalMilliseconds, 1);
+				rec["latency"] = lat;
+				rec["request"] = kind == "candidate" ? null : (req.Length > max ? req.Substring(0, max) : req);
+				rec["error"] = context.LastError == null ? "unknown error" : (context.LastError.Source + ": " + context.LastError.Reason + " - " + context.LastError.Message);
+				return rec.ToString(Newtonsoft.Json.Formatting.None);
+			}</log-to-eventhub>
+		</when>
+	</choose>
+</fragment>

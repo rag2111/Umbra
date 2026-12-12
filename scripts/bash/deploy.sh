@@ -11,12 +11,18 @@ Usage: ./umbra.sh deploy [--plan-only] [--auto-approve] [--skip-preflight] [--di
 
   1. ./umbra.sh preflight (unless --skip-preflight); stops on NOT READY
   2. terraform -chdir=infra/terraform init -input=false
-  3. terraform -chdir=infra/terraform plan -input=false -var config_path=<absolute config path>
-     -var subscription_id=<active az subscription> [-var dispatcher_package_path=<zip>] -out tfplan
-  4. terraform -chdir=infra/terraform apply -input=false tfplan  (asks for confirmation unless --auto-approve)
-  5. terraform output -json > .umbra/outputs.json (mode 600) and ./umbra.sh env
-Idempotent: re-running applies only the differences. Existing APIM / Foundry resources are Terraform data
-sources and are never modified beyond the UMBRA objects.
+  3. Foundry check: the resource group, account, project and deployment of production (type foundry) and of every
+     foundry / fireworks-foundry / baseten-foundry candidate. Existing ones are reused unchanged; missing ones
+     (create: true, the default) are catalog-validated and handed to Terraform to create; with create: false they
+     must exist. Written to .umbra/foundry-provision.tfvars.json (resources already in the Terraform state stay owned).
+  4. terraform -chdir=infra/terraform plan -input=false -var config_path=<absolute config path>
+     -var subscription_id=<active az subscription> -var-file=.umbra/foundry-provision.tfvars.json
+     [-var dispatcher_package_path=<zip>] -out tfplan
+  5. terraform -chdir=infra/terraform apply -input=false tfplan  (asks for confirmation unless --auto-approve)
+  6. terraform output -json > .umbra/outputs.json (mode 600) and ./umbra.sh env
+Idempotent: re-running applies only the differences. Pre-existing APIM / Foundry resources are Terraform data
+sources and are never modified beyond the UMBRA objects; Foundry resources created by deploy are owned by
+Terraform and removed by ./umbra.sh destroy. --plan-only never creates anything.
 
 Flags
   --plan-only        Stop after the plan (tfplan is kept in infra/terraform)
@@ -70,7 +76,23 @@ main() {
     umbra_finish
   fi
   pass deploy "terraform init" "$TF_DIR"
-  local -a tfvars=(-var "config_path=$UMBRA_CONFIG_PATH" -var "subscription_id=$AZ_SUB_ID")
+
+  local state provision="$UMBRA_STATE_DIR/foundry-provision.tfvars.json" st_err
+  umbra_tmp_file tf-state-err; st_err=$UMBRA_TMP
+  if ! state=$(terraform -chdir="$TF_DIR" state list 2>"$st_err"); then
+    # Without the real state list, resources UMBRA owns would look "existing" and Terraform would plan to delete them.
+    if grep -q "No state file was found" "$st_err"; then state=""
+    else
+      fail deploy "terraform state" "terraform state list failed: $(head -n 3 "$st_err" | tr '\n' ' ')"
+      umbra_finish
+    fi
+  fi
+  section "Foundry resources"
+  foundry_provision_plan "$provision" "$state" || {
+    fail deploy "foundry" "resolve the FAIL lines above (or set create: true) and rerun ./umbra.sh deploy"
+    umbra_finish
+  }
+  local -a tfvars=(-var "config_path=$UMBRA_CONFIG_PATH" -var "subscription_id=$AZ_SUB_ID" "-var-file=$provision")
   if [[ -n "$pkg" ]]; then
     [[ -f "$pkg" ]] || prereq_fail "dispatcher package" "file not found: $pkg"
     tfvars+=(-var "dispatcher_package_path=$(abs_path "$pkg")")
@@ -116,7 +138,7 @@ main() {
   else
     warn deploy "env" "./umbra.sh env failed - rerun it after fixing the error"
   fi
-  info deploy "next steps" "./umbra.sh provider register --provider <fireworks|baseten> ; ./umbra.sh smoke ; ./umbra.sh evaluate"
+  info deploy "next steps" "./umbra.sh provider register --provider <fireworks|baseten|external> ; ./umbra.sh smoke ; ./umbra.sh evaluate"
   umbra_finish
 }
 

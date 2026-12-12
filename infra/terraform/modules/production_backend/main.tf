@@ -1,14 +1,7 @@
-# The production Foundry account and deployment are only READ. UMBRA never creates, modifies or deletes them.
-data "azurerm_cognitive_account" "production" {
-  count = var.type == "foundry" ? 1 : 0
-
-  name                = var.account_name
-  resource_group_name = var.account_resource_group
-}
-
+# The production Foundry account (existing, or created by the root foundry.tf) is resolved by the root module.
 locals {
   # Azure OpenAI data plane: <endpoint>openai -> /deployments/{id}/chat/completions?api-version=... and /v1/...
-  foundry_url = one([for a in data.azurerm_cognitive_account.production : "${trimsuffix(a.endpoint, "/")}/openai"])
+  foundry_url = var.account_endpoint == null ? null : "${trimsuffix(var.account_endpoint, "/")}/openai"
   backend_url = var.type == "foundry" ? local.foundry_url : var.base_url
 }
 

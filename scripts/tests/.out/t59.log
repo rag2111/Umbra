@@ -1,0 +1,2 @@
+error: --no-create, --project, --location, --model-version/format, --sku and --capacity only apply to foundry / fireworks-foundry / baseten-foundry
+Run with --help for usage.

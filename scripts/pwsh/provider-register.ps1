@@ -1,8 +1,9 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    umbra provider register - provider onboarding: resource provider + Fireworks.EnableDeploy feature, Marketplace
-    terms and the API key in Key Vault (PowerShell twin of scripts/bash/provider-register.sh).
+    umbra provider register - provider onboarding: resource provider + Fireworks.EnableDeploy / Baseten.EnableDeploy
+    feature (models on Foundry), Marketplace terms and the API key in Key Vault (PowerShell twin of
+    scripts/bash/provider-register.sh).
 .EXAMPLE
     ./umbra.ps1 provider register -Provider fireworks
 #>
@@ -23,22 +24,25 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'lib/Common.psm1') -Force
 
 $usage = @'
-Usage: ./umbra.ps1 provider register -Provider fireworks|baseten|selfhosted [-Wait] [-TimeoutMinutes 40]
+Usage: ./umbra.ps1 provider register -Provider fireworks|baseten|external [-Wait] [-TimeoutMinutes 40]
                                      [-Vault <name>] [-SkipKey] [-Config <file>] [-Output table|json]
 
-  1. Azure side (fireworks): registers Microsoft.CognitiveServices and the subscription feature
-     Microsoft.CognitiveServices/Fireworks.EnableDeploy (Fireworks models on Foundry). With -Wait the feature
-     state is polled every 30 s for up to 40 minutes, then the resource provider is re-registered so the
-     feature propagates. Baseten / self-hosted: N/A.
+Provider families: fireworks = fireworks-foundry + external candidates on api.fireworks.ai; baseten =
+baseten-foundry + external candidates on *.baseten.co; external = every other external candidate.
+  1. Azure side (fireworks / baseten): registers Microsoft.CognitiveServices and the subscription feature
+     Microsoft.CognitiveServices/Fireworks.EnableDeploy or Baseten.EnableDeploy (models on Foundry). With -Wait
+     the feature state is polled every 30 s for up to 40 minutes, then the resource provider is re-registered so
+     the feature propagates (reference readiness-check behaviour). external: N/A.
   2. Marketplace: az term accept for every candidate with marketplace: { publisher, offer, plan }.
-  3. API key: read from FIREWORKS_API_KEY / BASETEN_API_KEY / SELFHOSTED_API_KEY or prompted securely
-     (Read-Host -AsSecureString), written with az keyvault secret set --file <temp file, mode 600, deleted
-     afterwards> to every secret named by the provider's candidates. Never printed.
+  3. API key (external endpoints of the family): read from FIREWORKS_API_KEY / BASETEN_API_KEY / EXTERNAL_API_KEY
+     or prompted securely (Read-Host -AsSecureString), written with az keyvault secret set --file <temp file,
+     mode 600, deleted afterwards> to every secret named by those candidates (api_key_secret / auth.secret,
+     default <id>-api-key). Never printed. *-foundry candidates use managed identities and need no key.
 Idempotent: registered features, accepted terms and unchanged secrets are left as they are.
 
 Parameters (kebab-case forms such as --provider / --wait / --timeout-minutes are accepted through ./umbra.ps1)
-  -Provider <name>        fireworks | baseten | selfhosted (required)
-  -Wait                   Poll the Fireworks.EnableDeploy registration until Registered (max -TimeoutMinutes)
+  -Provider <name>        fireworks | baseten | external (required)
+  -Wait                   Poll the EnableDeploy feature registration until Registered (max -TimeoutMinutes)
   -TimeoutMinutes <n>     Polling timeout (default 40)
   -Vault <name>           Key Vault (default: UMBRA_KEYVAULT_NAME, .umbra/outputs.json, vault tagged umbra)
   -SkipKey                Do not store an API key
@@ -55,7 +59,7 @@ Exit codes: 0 OK, 1 a step failed, 2 az missing or not signed in
 if ($Help) { [Console]::Out.WriteLine($usage); exit 0 }
 if (-not $Provider) { Write-UmbraUsageError '-Provider is required'; exit 2 }
 $Provider = $Provider.ToLowerInvariant()
-if ($Provider -notin @('fireworks', 'baseten', 'selfhosted')) { Write-UmbraUsageError "unsupported provider '$Provider' (fireworks | baseten | selfhosted)"; exit 2 }
+if ($Provider -notin @('fireworks', 'baseten', 'external')) { Write-UmbraUsageError "unsupported provider '$Provider' (fireworks | baseten | external)"; exit 2 }
 
 Initialize-UmbraCommand -Command 'provider register' -Config $Config -Output $Output -NoColor:$NoColor
 if (-not (Import-UmbraConfig)) { exit (Complete-UmbraCommand) }
@@ -63,8 +67,8 @@ Write-UmbraSection "Register provider $Provider"
 if (-not (Assert-UmbraAz)) { exit (Complete-UmbraCommand) }
 
 # 1. Azure resource provider + feature ------------------------------------------------------------------------------
-if ($Provider -eq 'fireworks') {
-    $ns = 'Microsoft.CognitiveServices'; $feat = 'Fireworks.EnableDeploy'
+if ($Provider -eq 'fireworks' -or $Provider -eq 'baseten') {
+    $ns = 'Microsoft.CognitiveServices'; $feat = Get-UmbraProviderFeature $Provider
     $r = Invoke-UmbraAz @('provider', 'show', '-n', $ns, '--query', 'registrationState', '-o', 'json')
     $st = ConvertTo-UmbraText $r.Data
     if ($st -eq 'Registered') {
@@ -122,8 +126,8 @@ $anyMp = $false
 $direct = [System.Collections.Generic.List[int]]::new()
 $n = Get-UmbraCandidateCount
 for ($i = 0; $i -lt $n; $i++) {
-    if ((Get-UmbraCandidateValue $i 'type') -ne $Provider) { continue }
-    if (-not (Test-UmbraCandidateFoundry $i)) { $direct.Add($i) }
+    if ((Get-UmbraCandidateProvider $i) -ne $Provider) { continue }
+    if (-not (Test-UmbraCandidateProvisioned $i)) { $direct.Add($i) }
     $pub = Get-UmbraCandidateValue $i 'marketplace.publisher'; $off = Get-UmbraCandidateValue $i 'marketplace.offer'; $plan = Get-UmbraCandidateValue $i 'marketplace.plan'
     if (-not ($pub -and $off -and $plan)) { continue }
     $anyMp = $true; $id = Get-UmbraCandidateValue $i 'id'
@@ -149,8 +153,8 @@ foreach ($i in $direct) {
     if ($s -and -not $secrets.Contains($s)) { $secrets.Add($s) }
 }
 if ($secrets.Count -eq 0) {
-    if ($direct.Count -eq 0 -and $n -gt 0 -and $Provider -eq 'fireworks') {
-        Add-UmbraResult INFO provider 'api key' 'no direct Fireworks candidate - Fireworks on Foundry uses managed identities, no key needed'
+    if ($direct.Count -eq 0 -and $n -gt 0 -and $Provider -ne 'external') {
+        Add-UmbraResult INFO provider 'api key' "no external $(Get-UmbraProviderLabel $Provider) candidate - $Provider-foundry uses managed identities, no key needed"
         exit (Complete-UmbraCommand)
     }
     $secrets.Add("$Provider-api-key")

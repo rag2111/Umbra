@@ -1,0 +1,8 @@
+
+== Configuration /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/bad.yaml ==
+FAIL  config       umbra.locaton                  unknown key (not in config/umbra.schema.json)
+FAIL  config       umbra.location                 required key is missing
+FAIL  config       apim.shadow.sampling_percent   must be <= 100 (got 150)
+FAIL  config       capture.sink                   invalid value 'kafka' (allowed: eventhub, storage, appinsights)
+
+Summary: 0 PASS, 0 WARN, 4 FAIL, 0 INFO

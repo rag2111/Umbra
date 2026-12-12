@@ -22,7 +22,7 @@ class ConfigTests(unittest.TestCase):
     def test_example_config_defaults(self):
         cfg = load_config(EXAMPLE_CONFIG)
         ids = [c.id for c in cfg.candidates]
-        self.assertEqual(ids, ["foundry-mini", "fw-llama", "bt-qwen", "vllm-onprem"])
+        self.assertEqual(ids, ["foundry-mini", "fw-deepseek", "bt-glm", "ft-mini", "fw-llama", "bt-qwen", "vllm-onprem"])
         for c in cfg.candidates:
             self.assertTrue(c.enabled)
             self.assertEqual(c.timeout_seconds, 120)
@@ -31,7 +31,9 @@ class ConfigTests(unittest.TestCase):
         fm = cfg.candidate("foundry-mini")
         self.assertEqual(fm.model, "gpt-4.1-mini")
         self.assertEqual(fm.auth, "managed_identity")
-        self.assertEqual(fm.foundry_account_name, "my-foundry")
+        self.assertEqual(fm.foundry_account_name, "my-foundry")  # production default
+        self.assertEqual(cfg.candidate("fw-deepseek").foundry_account_name, "my-foundry-cand")
+        self.assertEqual(cfg.candidate("ft-mini").model, "gpt-4.1-mini-ft-support")
         vl = cfg.candidate("vllm-onprem")
         self.assertEqual(vl.auth, {"header": "Authorization", "secret": "selfhosted-key", "prefix": "Bearer "})
         self.assertFalse(cfg.stream)
@@ -51,7 +53,7 @@ class ConfigTests(unittest.TestCase):
             parsed = parse_yaml(text)
         self.assertEqual(parsed["candidates"][1]["pricing"], {"input_per_1m": 0.9, "output_per_1m": 0.9})
         self.assertEqual(parsed["apim"]["shadow"]["include_operations"], ["chat/completions"])
-        self.assertEqual(parsed["candidates"][3]["auth"]["prefix"], "Bearer ")
+        self.assertEqual(parsed["candidates"][6]["auth"]["prefix"], "Bearer ")
         self.assertEqual(parsed["dispatcher"]["default_retries"], 2)
         self.assertEqual(parsed["production"]["api_version"], "2024-10-21")
         try:
@@ -66,8 +68,8 @@ class ConfigTests(unittest.TestCase):
         raw = {
             "dispatcher": {"default_timeout_seconds": 30, "default_retries": 0, "default_max_concurrency": 2, "stream": True},
             "candidates": [
-                {"id": "a", "type": "baseten", "model": "x", "base_url": "https://b/v1/", "timeout_seconds": 5, "retries": 4, "max_concurrency": 1},
-                {"id": "b", "type": "selfhosted", "model": "y", "base_url": "http://h/v1", "enabled": False},
+                {"id": "a", "type": "external", "model": "x", "base_url": "https://b/v1/", "timeout_seconds": 5, "retries": 4, "max_concurrency": 1},
+                {"id": "b", "type": "external", "model": "y", "base_url": "http://h/v1", "enabled": False, "auth": "none"},
             ],
             "capture": {"results_store": "table"},
         }
@@ -85,9 +87,10 @@ class ConfigTests(unittest.TestCase):
 
     def test_validation(self):
         with self.assertRaises(ConfigError):
-            build_config({"candidates": [{"id": "x", "type": "fireworks", "model": "m"}]})  # no base_url
-        with self.assertRaises(ConfigError):
-            build_config({"candidates": [{"id": "x", "type": "nope"}]})
+            build_config({"candidates": [{"id": "x", "type": "external", "model": "m"}]})  # no base_url
+        for legacy in ("nope", "fireworks", "baseten", "selfhosted"):
+            with self.assertRaises(ConfigError):
+                build_config({"candidates": [{"id": "x", "type": legacy, "model": "m", "base_url": "https://x/v1"}]})
         with self.assertRaises(ConfigError):
             build_config({"candidates": [{"id": "x", "type": "mock"}, {"id": "x", "type": "mock"}]})
 
@@ -102,13 +105,21 @@ class ConfigTests(unittest.TestCase):
                 "https://my-foundry.services.ai.azure.com/openai/v1/chat/completions",
             )
         self.assertEqual(foundry_chat_url("https://a/openai/v1"), "https://a/openai/v1/chat/completions")
-        fw_foundry = build_config(
+        cands = build_config(
             {"production": {"foundry_account_name": "acc"},
-             "candidates": [{"id": "f", "type": "fireworks", "hosting": "foundry", "deployment_name": "dep", "model": "accounts/x"}]}
-        ).candidates[0]
-        self.assertTrue(fw_foundry.uses_foundry)
-        self.assertEqual(fw_foundry.model, "dep")
-        self.assertEqual(build_provider(fw_foundry).url, "https://acc.openai.azure.com/openai/v1/chat/completions")
+             "candidates": [{"id": "f", "type": "fireworks-foundry", "deployment_name": "dep", "model_name": "FW-X"},
+                            {"id": "b", "type": "baseten-foundry", "foundry_account_name": "other", "deployment_name": "bdep", "model_name": "B10-X"},
+                            {"id": "ft", "type": "custom-foundry", "deployment_name": "ft-dep"},
+                            {"id": "mc", "type": "custom-foundry", "base_url": "https://mc.inference.ml.azure.com/v1", "model": "m"}]}
+        ).candidates
+        f, b, ft, mc = cands
+        self.assertTrue(f.uses_foundry and b.uses_foundry and ft.uses_foundry)
+        self.assertFalse(mc.uses_foundry)
+        self.assertEqual((f.model, ft.model), ("dep", "ft-dep"))
+        self.assertEqual(build_provider(f).url, "https://acc.openai.azure.com/openai/v1/chat/completions")
+        self.assertEqual(build_provider(b).url, "https://other.openai.azure.com/openai/v1/chat/completions")
+        self.assertEqual(build_provider(ft).url, "https://acc.openai.azure.com/openai/v1/chat/completions")
+        self.assertEqual(build_provider(mc).url, "https://mc.inference.ml.azure.com/v1/chat/completions")
 
     def test_provider_secret_headers(self):
         import asyncio
@@ -129,6 +140,12 @@ class ConfigTests(unittest.TestCase):
                 h = asyncio.run(build_provider(key_foundry).headers())
             self.assertEqual(h["api-key"], "kk")
             self.assertNotIn("Authorization", h)
+            default_secret = build_config(
+                {"candidates": [{"id": "ext", "type": "external", "model": "m", "base_url": "https://x/v1"}]}
+            ).candidates[0]
+            with mock.patch.dict(os.environ, {"UMBRA_SECRET_EXT_API_KEY": "ek"}):
+                h = asyncio.run(build_provider(default_secret).headers())
+            self.assertEqual(h["Authorization"], "Bearer ek")
 
 
 if __name__ == "__main__":

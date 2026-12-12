@@ -440,8 +440,8 @@ def check_policies() -> None:
     api_tpl = (POLICIES / "umbra-api-policy.xml").read_text(encoding="utf-8")
 
     candidates = [("foundry-mini", "foundry", "gpt-4.1-mini", {"temperature": 0.2}, 256, "managed_identity", "", ""),
-                  ("fw-llama", "fireworks", "accounts/fireworks/models/llama", {}, 0, "header", "Authorization", "Bearer "),
-                  ("vllm-onprem", "selfhosted", "mistral-small", {}, 0, "none", "", "")]
+                  ("fw-llama", "external", "accounts/fireworks/models/llama", {}, 0, "header", "Authorization", "Bearer "),
+                  ("vllm-onprem", "external", "mistral-small", {}, 0, "none", "", "")]
     calls = []
     for cid, ptype, model, ov, floor, *_ in candidates:
         calls.append(call_tpl.replace("__CANDIDATES_PATH__", "umbra/openai-candidates").replace("__CANDIDATE_ID__", cid)

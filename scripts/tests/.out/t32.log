@@ -1,0 +1,43 @@
+
+== Permissions ==
+PASS  permissions  identity                       user alice@contoso.com (object id aaaaaaaa-0000-0000-0000-000000000001)
+PASS  permissions  subscription                   Contoso Dev (00000000-0000-0000-0000-000000000000), tenant 11111111-1111-1111-1111-111111111111
+PASS  permissions  deploy scope                   Owner on subscription (creates rg-umbra-dev)
+PASS  permissions  key vault secrets              Key Vault Secrets Officer/Administrator on subscription (creates rg-umbra-dev)
+PASS  permissions  apim scope                     Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer on rg-umbra-dev - can create apim-umbra
+PASS  permissions  foundry rg-umbra-dev           Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer - can create missing Foundry accounts, projects and deployments (create: true)
+PASS  permissions  foundry rg-umbra-dev grants    can grant Cognitive Services User to the APIM / dispatcher managed identities
+PASS  permissions  foundry rg-umbra-dev data      data-plane access for candidates test and the keyless judge
+PASS  permissions  rp Microsoft.ApiManagement     Registered
+PASS  permissions  rp Microsoft.CognitiveServices Registered
+PASS  permissions  rp Microsoft.EventHub          Registered
+PASS  permissions  rp Microsoft.KeyVault          Registered
+PASS  permissions  rp Microsoft.Storage           Registered
+PASS  permissions  rp Microsoft.OperationalInsights Registered
+PASS  permissions  rp Microsoft.Insights          Registered
+PASS  permissions  rp Microsoft.Web               Registered
+INFO  permissions  rp Microsoft.App               NotRegistered (not needed with the current configuration)
+INFO  permissions  rp Microsoft.DocumentDB        NotRegistered (not needed with the current configuration)
+
+Role assignments (alice@contoso.com)
+Scope                                                                            Purpose               Roles
+-------------------------------------------------------------------------------  --------------------  ----------------------------------------------------------------
+/subscriptions/00000000-0000-0000-0000-000000000000                              UMBRA resources       Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer
+/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev  API Management (new)  Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer
+/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-umbra-dev  Foundry               Owner, Cognitive Services OpenAI User, Key Vault Secrets Officer
+
+Resource providers
+Namespace                      Required  State
+-----------------------------  --------  -------------
+Microsoft.ApiManagement        yes       Registered
+Microsoft.CognitiveServices    yes       Registered
+Microsoft.EventHub             yes       Registered
+Microsoft.KeyVault             yes       Registered
+Microsoft.Storage              yes       Registered
+Microsoft.OperationalInsights  yes       Registered
+Microsoft.Insights             yes       Registered
+Microsoft.Web                  yes       Registered
+Microsoft.App                  no        NotRegistered
+Microsoft.DocumentDB           no        NotRegistered
+
+Summary: 16 PASS, 0 WARN, 0 FAIL, 2 INFO

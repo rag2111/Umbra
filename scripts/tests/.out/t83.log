@@ -1,0 +1,6 @@
+
+== Quota and model catalog in swedencentral ==
+INFO  quota        requested capacity             no deployments to create (create: true) in swedencentral
+INFO  quota        summary                        6 quota line(s) in swedencentral
+
+Summary: 0 PASS, 0 WARN, 0 FAIL, 2 INFO

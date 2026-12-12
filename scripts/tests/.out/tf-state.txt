@@ -1,0 +1,2 @@
+azurerm_cognitive_deployment.production[0]
+module.core.azurerm_resource_group.this[0]

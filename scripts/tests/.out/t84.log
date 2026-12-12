@@ -1,0 +1,15 @@
+
+== Quota and model catalog in spaincentral ==
+WARN  quota        production                     model not resolvable in the spaincentral catalog - see check foundry
+WARN  quota        judge                          model not resolvable in the spaincentral catalog - see check foundry
+PASS  quota        pool OpenAI.GlobalStandard.gpt-4.1-mini requested 50 <= free 950 (used 50 / limit 1000) for foundry-mini
+PASS  quota        pool Fireworks.GlobalStandard.FW-DeepSeek-V3 requested 20 <= free 100 (used 0 / limit 100) for fw-ds
+INFO  quota        summary                        6 quota line(s) in spaincentral
+
+Requested quota in spaincentral
+Usage name                               Requested  Used  Limit  Free  Unit
+---------------------------------------  ---------  ----  -----  ----  -----
+OpenAI.GlobalStandard.gpt-4.1-mini       50         50    1000   950   Count
+Fireworks.GlobalStandard.FW-DeepSeek-V3  20         0     100    100   Count
+
+Summary: 2 PASS, 2 WARN, 0 FAIL, 1 INFO

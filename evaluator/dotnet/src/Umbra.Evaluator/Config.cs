@@ -321,7 +321,7 @@ public static class ConfigLoader
                     Role = "candidate",
                     DisplayName = Py.Str(Py.Or(c.Get("display_name"), c["id"])),
                     Model = Py.Str(Py.Or(c.Get("model_name"), c.Get("model"), c.Get("deployment_name"), c["id"])),
-                    ProviderType = Py.Str(Py.Or(c.Get("type"), "selfhosted")),
+                    ProviderType = Py.Str(Py.Or(c.Get("type"), "external")),
                     Pricing = MapOrEmpty(c.Get("pricing")).Clone(),
                     DryRun = MapOrEmpty(c.Get("dry_run")).Clone(),
                     Enabled = Py.Truthy(Py.GetOr(c, "enabled", true)),

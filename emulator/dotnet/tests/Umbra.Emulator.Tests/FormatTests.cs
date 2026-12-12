@@ -101,7 +101,7 @@ public class FormatTests
         Assert.Equal("[\"chat/completions\"]", PyJson.Compact(shadow["include_operations"]));
 
         var example = (PyDict)YamlMini.Loads(Py.ReadText(System.IO.Path.Combine(TestPaths.Root, "config", "umbra.config.example.yaml")))!;
-        Assert.Equal(4, ((List<object?>)example["candidates"]!).Count);
+        Assert.Equal(7, ((List<object?>)example["candidates"]!).Count);
         Assert.Equal("auto", ((PyDict)example["evaluation"]!)["monthly_requests"]);
     }
 

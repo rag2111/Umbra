@@ -27,8 +27,9 @@ group and every Foundry resource group (az role assignment list --include-inheri
   - deployment scope: Owner, or Contributor + User Access Administrator / Role Based Access Control Administrator
   - Key Vault: Key Vault Secrets Officer (or Owner, who can grant it) to store provider API keys
   - APIM: API Management Service Contributor (or Contributor / Owner) on the existing APIM resource group
-  - Foundry: Cognitive Services Contributor (deployments), rights to grant roles to managed identities, and
-    Cognitive Services OpenAI User / User for keyless test calls and the judge
+  - Foundry: Contributor (or Cognitive Services Contributor) to create missing accounts / projects / deployments
+    (create: true; a missing resource group is checked on the subscription), rights to grant roles to managed
+    identities, and Cognitive Services OpenAI User / User for keyless test calls and the judge
 and that the resource providers are registered.
 
 Parameters (kebab-case forms such as --assignee are accepted through ./umbra.ps1)
@@ -154,27 +155,37 @@ if ($oid) {
     $frgs = [System.Collections.Generic.List[string]]::new()
     $fcreate = [System.Collections.Generic.List[string]]::new()
     $addFrg = { param($x) if ($x -and -not $frgs.Contains($x)) { $frgs.Add($x) } }
-    if ((Get-UmbraConfigValue 'production.type' 'foundry') -eq 'foundry') { & $addFrg (Get-UmbraConfigValue 'production.foundry_resource_group') }
+    foreach ($t in (Get-UmbraFoundryTarget)) {
+        & $addFrg $t.ResourceGroup
+        if ($t.Create -eq 'true') { $fcreate.Add($t.ResourceGroup) }
+    }
     $n = Get-UmbraCandidateCount
     for ($i = 0; $i -lt $n; $i++) {
-        if (Test-UmbraCandidateFoundry $i) {
-            & $addFrg (Get-UmbraCandidateResourceGroup $i)
-            if ((Get-UmbraConfigBool "candidates.$i.create" 'false') -eq 'true') { $fcreate.Add((Get-UmbraCandidateResourceGroup $i)) }
-        }
+        if (Test-UmbraCandidateFoundry $i) { & $addFrg (Get-UmbraCandidateResourceGroup $i) }
     }
-    if ((Get-UmbraConfigValue 'judge.type') -eq 'foundry') { & $addFrg (Get-UmbraConfigValue 'production.foundry_resource_group') }
+    if ((Get-UmbraConfigValue 'judge.type') -eq 'foundry') { & $addFrg (Get-UmbraJudgeResourceGroup) }
     foreach ($r in $frgs) {
         $fscope = "$sub/resourceGroups/$r"
         if (-not (Get-RoleAt $oid $fscope)) {
-            Add-UmbraResult WARN permissions "foundry $r" "could not list role assignments on ${fscope}: $(Get-UmbraAzErrorSummary $script:LastRoleResult)"
-            continue
+            if ((Test-UmbraAzNotFound $script:LastRoleResult) -and $fcreate.Contains($r)) {
+                # Missing resource group deploy will create: the roles that count are the subscription ones.
+                $fscope = $sub
+                if (-not (Get-RoleAt $oid $fscope)) {
+                    Add-UmbraResult WARN permissions "foundry $r" "could not list role assignments on ${fscope}: $(Get-UmbraAzErrorSummary $script:LastRoleResult)"
+                    continue
+                }
+                Add-UmbraResult INFO permissions "foundry $r" 'resource group not found - deploy creates it; checking roles on the subscription'
+            } else {
+                Add-UmbraResult WARN permissions "foundry $r" "could not list role assignments on ${fscope}: $(Get-UmbraAzErrorSummary $script:LastRoleResult)"
+                continue
+            }
         }
         Add-UmbraTableRow @($fscope, 'Foundry', (Get-RoleLabel))
         if ($fcreate.Contains($r)) {
             if (Test-AnyRole @('Owner', 'Contributor', 'Cognitive Services Contributor')) {
-                Add-UmbraResult PASS permissions "foundry $r" "$(Get-RoleLabel) - can create the candidate deployments (create: true)"
+                Add-UmbraResult PASS permissions "foundry $r" "$(Get-RoleLabel) - can create missing Foundry accounts, projects and deployments (create: true)"
             } else {
-                Add-UmbraResult FAIL permissions "foundry $r" "$(Get-RoleLabel) - create: true needs Cognitive Services Contributor (or Contributor)"
+                Add-UmbraResult FAIL permissions "foundry $r" "$(Get-RoleLabel) - create: true needs Contributor (or Cognitive Services Contributor when only deployments are missing)"
             }
         } elseif ($script:Roles.Count -gt 0) {
             Add-UmbraResult PASS permissions "foundry $r" "$(Get-RoleLabel) - can read the Foundry accounts and deployments"

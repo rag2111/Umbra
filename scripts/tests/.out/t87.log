@@ -1,0 +1,8 @@
+
+== Foundry account new-acct (rg-new) ==
+INFO  foundry      exists                         new-acct not found in rg-new - ./umbra.sh deploy will create it (spaincentral, kind AIServices) with its projects and deployments
+PASS  foundry      feature Fireworks.EnableDeploy Registered - needed by candidate fw-ds (fw-ds)
+PASS  foundry      fw-ds catalog                  FW-DeepSeek-V3 1 (Fireworks) GlobalStandard capacity 20 (max 100) available in spaincentral [Preview]
+WARN  foundry      fw-ds data boundary            Fireworks models on Foundry are excluded from the EU Data Boundary (spaincentral)
+
+Summary: 2 PASS, 1 WARN, 0 FAIL, 1 INFO

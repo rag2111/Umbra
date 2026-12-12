@@ -1,0 +1,5 @@
+
+== Foundry account ghost (rg-x) ==
+FAIL  foundry      exists                         ghost not found in rg-x - create it, fix foundry_account_name / foundry_resource_group, or set create: true
+
+Summary: 0 PASS, 0 WARN, 1 FAIL, 0 INFO

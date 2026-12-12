@@ -1,0 +1,34 @@
+
+== Models from baseten ==
+INFO  provider     api key                        from Key Vault kv-umbra-test secret baseten-api-key
+INFO  provider     region                         northeurope: N/A (not exposed by provider) - Baseten does not report serving regions through its API; models are listed regardless
+INFO  provider     rate limits / quota            N/A (not exposed by provider)
+PASS  provider     model apis                     3 model(s) from https://inference.baseten.co/v1/models
+PASS  provider     dedicated models               2 model(s) from https://api.baseten.co/v1/models
+PASS  provider     foundry catalog                1 Baseten model version(s) in the northeurope catalog
+INFO  provider     foundry quota                  0 Baseten quota line(s) in northeurope
+
+Baseten Model APIs (inference.baseten.co)
+Model                                          Owner    Region
+---------------------------------------------  -------  ------
+deepseek-ai/DeepSeek-V3-0324                   baseten  N/A
+meta-llama/Llama-4-Maverick-17B-128E-Instruct  baseten  N/A
+Qwen/Qwen3-235B-A22B                           baseten  N/A
+
+Baseten dedicated models (api.baseten.co)
+Model id  Name               Deployments  Instance type  Region
+--------  -----------------  -----------  -------------  ------
+abcd1234  my-qwen-dedicated  2            H100           N/A
+efgh5678  whisper-test       1            -              N/A
+
+Baseten models on Foundry in northeurope
+Model        Version  Lifecycle  SKU capacity (default/max)  Retirement
+-----------  -------  ---------  --------------------------  ----------
+B10-GLM-5.3  1        Preview    GlobalStandard 10/100       -
+
+Baseten quota on Foundry in northeurope
+Usage name  Used  Limit  Free  Unit
+----------  ----  -----  ----  ----
+(none)
+
+Summary: 3 PASS, 0 WARN, 0 FAIL, 4 INFO

@@ -234,7 +234,7 @@ def load_config(path: str | os.PathLike) -> UmbraConfig:
             role="candidate",
             display_name=str(c.get("display_name") or c["id"]),
             model=str(c.get("model_name") or c.get("model") or c.get("deployment_name") or c["id"]),
-            provider_type=str(c.get("type") or "selfhosted"),
+            provider_type=str(c.get("type") or "external"),
             pricing=dict(c.get("pricing") or {}),
             dry_run=dict(c.get("dry_run") or {}),
             enabled=bool(c.get("enabled", True)),

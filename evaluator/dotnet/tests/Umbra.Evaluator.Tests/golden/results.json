@@ -47756,7 +47756,7 @@
           "input_per_1m": 0.9,
           "output_per_1m": 0.9
         },
-        "provider_type": "fireworks"
+        "provider_type": "external"
       },
       {
         "display_name": "bt-qwen",
@@ -47766,7 +47766,7 @@
           "input_per_1m": 0.2,
           "output_per_1m": 0.8
         },
-        "provider_type": "baseten"
+        "provider_type": "external"
       },
       {
         "display_name": "vllm-onprem",
@@ -47775,7 +47775,7 @@
         "pricing": {
           "per_hour": 3.2
         },
-        "provider_type": "selfhosted"
+        "provider_type": "external"
       }
     ],
     "judge": {
@@ -48342,7 +48342,7 @@
       "pass_rate": 0.8507,
       "pricing_mode": "token",
       "projected_monthly_cost": 853.23,
-      "provider_type": "fireworks",
+      "provider_type": "external",
       "quality_adjusted_savings": 0.6973,
       "quality_index": 89.3706,
       "recommendation": {
@@ -48519,7 +48519,7 @@
       "pass_rate": 0.806,
       "pricing_mode": "token",
       "projected_monthly_cost": 268.44,
-      "provider_type": "baseten",
+      "provider_type": "external",
       "quality_adjusted_savings": 0.8261,
       "quality_index": 85.759,
       "recommendation": {
@@ -48691,7 +48691,7 @@
       "pass_rate": 0.7612,
       "pricing_mode": "fixed",
       "projected_monthly_cost": 2336,
-      "provider_type": "selfhosted",
+      "provider_type": "external",
       "quality_adjusted_savings": 0.259,
       "quality_index": 82.5188,
       "recommendation": {

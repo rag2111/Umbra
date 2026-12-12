@@ -1,0 +1,9 @@
+
+== Dry-run demo demo1 (no Azure) ==
+INFO  demo         emulator                       python3 -m umbra_emulator dry-run --config /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/demo.yaml --dataset /mnt/c/SourceCode/Umbra-kit/datasets/contoso-customer-support/cases.jsonl --out /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/captures/demo1/captures.jsonl
+PASS  demo         emulator                       1 capture record(s) in /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/captures/demo1/captures.jsonl
+INFO  demo         evaluator                      python3 -m umbra_evaluator run --config /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/demo.yaml --input /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/captures/demo1/captures.jsonl --dataset /mnt/c/SourceCode/Umbra-kit/datasets/contoso-customer-support/cases.jsonl --out /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/results/demo1 --run-id demo1 --mock-judge
+PASS  demo         evaluator                      results in /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/results/demo1
+WARN  demo         scoreboard                     evaluator finished but /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/results/demo1/scoreboard.html or results.json was not found
+
+Summary: 2 PASS, 1 WARN, 0 FAIL, 2 INFO

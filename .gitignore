@@ -33,3 +33,4 @@ TestResults/
 local.settings.json
 # test fixtures that must be committed
 !scripts/tests/fixtures/bin/
+config/umbra.config.yaml

@@ -1,0 +1,2 @@
+error: --type must be one of: foundry fireworks-foundry baseten-foundry custom-foundry external
+Run with --help for usage.

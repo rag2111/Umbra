@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="UMBRA">
   <meta property="og:title" content="Scripts &amp; CLI · UMBRA">
   <meta property="og:description" content="Every UMBRA command for ./umbra.sh (Bash) and ./umbra.ps1 (PowerShell) side by side: preflight, checks, provider registration and model catalogs, candidates, deploy, env, smoke, evaluate, demo, destroy, config validate and policy render — flags, sample outputs and exit codes.">
-  <meta property="og:image" content="assets/umbra-logo.png">
+  <meta property="og:image" content="assets/umbra-og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="apple-touch-icon" href="assets/umbra-mark.png">
@@ -95,12 +95,13 @@
                 <tr><th scope="row"><a href="#preflight"><code>preflight</code></a></th><td>Runs every readiness check in one go.</td></tr>
                 <tr><th scope="row"><a href="#check-permissions"><code>check permissions</code></a></th><td>Sign-in, subscription and role assignments.</td></tr>
                 <tr><th scope="row"><a href="#check-apim"><code>check apim</code></a></th><td>Existing API Management instance: SKU, identity, network, capacity.</td></tr>
-                <tr><th scope="row"><a href="#check-foundry"><code>check foundry</code></a></th><td>Foundry account and deployments (production and candidates).</td></tr>
+                <tr><th scope="row"><a href="#check-foundry"><code>check foundry</code></a></th><td>Foundry account, projects and deployments (production, candidates and judge), including what <code>deploy</code> will create.</td></tr>
                 <tr><th scope="row"><a href="#check-quota"><code>check quota</code></a></th><td>Regional model quota vs requested capacity.</td></tr>
                 <tr><th scope="row"><a href="#check-provider"><code>check provider</code></a></th><td>Third-party / self-hosted provider reachability, auth and model.</td></tr>
                 <tr><th scope="row"><a href="#provider-register"><code>provider register</code></a></th><td>Registers Azure-side prerequisites for a provider (e.g. <code>Fireworks.EnableDeploy</code>).</td></tr>
                 <tr><th scope="row"><a href="#provider-models"><code>provider models</code></a></th><td>Lists a provider's model catalog (with region / quota when exposed).</td></tr>
                 <tr><th scope="row"><a href="#candidates"><code>candidates add|remove|list|test</code></a></th><td>Manage candidates in the config and test them.</td></tr>
+                <tr><th scope="row"><a href="#pricing-update"><code>pricing update</code></a></th><td>Write the official Azure prices of the Foundry models (production, candidates, judge) into the config.</td></tr>
                 <tr><th scope="row"><a href="#deploy"><code>deploy</code></a></th><td>Terraform init / plan / apply.</td></tr>
                 <tr><th scope="row"><a href="#env"><code>env</code></a></th><td>Writes <code>.env</code> from Terraform outputs.</td></tr>
                 <tr><th scope="row"><a href="#smoke"><code>smoke</code></a></th><td>End-to-end smoke test through APIM.</td></tr>
@@ -116,7 +117,7 @@
 
         <section aria-labelledby="preflight">
           <h2 id="preflight"><code>preflight</code></h2>
-          <p>Runs, in order: <code>config validate</code>, <code>check permissions</code>, resource-provider registration, <code>check apim</code> (when <code>apim.mode: existing</code>), <code>check foundry</code> for production and Foundry candidates, <code>check quota</code> for candidates with <code>create: true</code>, and <code>check provider</code> for every Fireworks / Baseten / self-hosted candidate. Exit <code>1</code> if anything is blocking.</p>
+          <p>Runs, in order: <code>config validate</code>, <code>check permissions</code>, resource-provider registration, <code>check apim</code> (when <code>apim.mode: existing</code>), <code>check foundry</code> for the production, Foundry candidate and judge accounts, <code>check quota</code> for the production, candidate and judge deployments <code>deploy</code> would create (only those), and <code>check provider</code> for every provider family in use (<code>fireworks</code>, <code>baseten</code>, <code>external</code>) — which verifies <code>Fireworks.EnableDeploy</code> / <code>Baseten.EnableDeploy</code> when a <code>fireworks-foundry</code> / <code>baseten-foundry</code> candidate (or a production / judge Fireworks or Baseten model) is configured. Exit <code>1</code> if anything is blocking.</p>
 <div class="tabs" id="sh15" data-tabs data-tab-group="shell" data-tabs-label="Shell">
   <div class="tablist"></div>
   <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh preflight
@@ -189,14 +190,15 @@
 <span class="t-pass">PASS</span> account my-foundry <span class="t-dim">(AIServices · swedencentral · local auth disabled)</span>
 <span class="t-pass">PASS</span> production gpt-4o-prod → gpt-4o 2024-11-20 · GlobalStandard · 450K TPM
 <span class="t-pass">PASS</span> judge gpt-4.1 → gpt-4.1 2025-04-14 · GlobalStandard · 150K TPM
-<span class="t-info">INFO</span> candidate foundry-mini → gpt-4.1-mini: not deployed <span class="t-dim">(create: true — Terraform will create it)</span>
+<span class="t-pass">PASS</span> project my-project exists on my-foundry
+<span class="t-info">INFO</span> candidate foundry-mini → gpt-4.1-mini: not deployed <span class="t-dim">(create: true — ./umbra.sh deploy will create it)</span>
 <span class="t-pass">PASS</span> APIM identity has Cognitive Services User on my-foundry
 <span class="t-warn">WARN</span> gpt-4o 2024-11-20 retires 2027-03-01 <span class="t-dim">— plan your migration</span></pre></div>
         </section>
 
         <section aria-labelledby="check-quota">
           <h2 id="check-quota"><code>check quota</code></h2>
-          <p>Compares regional quota (<code>az cognitiveservices usage list</code>) per model and SKU pool with the summed <code>capacity</code> of candidates that have <code>create: true</code>, and lists what the region catalog offers.</p>
+          <p>Compares regional quota (<code>az cognitiveservices usage list</code>) per model and SKU pool with the summed <code>capacity</code> of the missing deployments <code>deploy</code> would create (production, candidates and judge with <code>create: true</code>, the default — existing deployments are not counted), and lists what the region catalog offers.</p>
 <div class="tabs" id="sh19" data-tabs data-tab-group="shell" data-tabs-label="Shell">
   <div class="tablist"></div>
   <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh check quota --region swedencentral</code></pre></div></div>
@@ -217,11 +219,11 @@ OpenAI.GlobalStandard.gpt-4o            450K   1,000K        0   <span class="t-
 <div class="tabs" id="sh20" data-tabs data-tab-group="shell" data-tabs-label="Shell">
   <div class="tablist"></div>
   <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh check provider --provider fireworks
-./umbra.sh check provider --provider selfhosted</code></pre></div></div>
+./umbra.sh check provider --provider external</code></pre></div></div>
   <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 check provider -Provider fireworks
-./umbra.ps1 check provider -Provider selfhosted</code></pre></div></div>
+./umbra.ps1 check provider -Provider external</code></pre></div></div>
 </div>
-<div class="table-wrap"><table><thead><tr><th scope="col">Bash</th><th scope="col">PowerShell</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>--provider &lt;type&gt;</code></th><td><code>-Provider &lt;type&gt;</code></td><td>—</td><td>Required: <code>fireworks</code> | <code>baseten</code> | <code>selfhosted</code>.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Bash</th><th scope="col">PowerShell</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>--provider &lt;type&gt;</code></th><td><code>-Provider &lt;type&gt;</code></td><td>—</td><td>Required: <code>fireworks</code> (<code>fireworks-foundry</code> + external on api.fireworks.ai) | <code>baseten</code> (<code>baseten-foundry</code> + external on baseten.co) | <code>external</code> (other endpoints).</td></tr></tbody></table></div>
 <div class="terminal" role="img" aria-label="Sample check provider output for Baseten with a failure because the Key Vault secret is still a placeholder"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh check provider</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh check provider --provider baseten</span>
 <span class="t-pass">PASS</span> bt-qwen: inference.baseten.co resolves · TLS ok
 <span class="t-fail">FAIL</span> bt-qwen: Key Vault secret baseten-api-key = REPLACE_ME <span class="t-dim">— set the real key (see Getting started)</span>
@@ -230,7 +232,7 @@ OpenAI.GlobalStandard.gpt-4o            450K   1,000K        0   <span class="t-
 
         <section aria-labelledby="provider-register">
           <h2 id="provider-register"><code>provider register</code></h2>
-          <p>Registers the Azure-side prerequisites for a provider. For <strong>Fireworks</strong> this is the subscription feature <code>Microsoft.CognitiveServices/Fireworks.EnableDeploy</code> (required for Fireworks models <em>on Foundry</em>, <code>hosting: foundry</code>), followed by a re-registration of <code>Microsoft.CognitiveServices</code>. Feature registration can take up to ~40 minutes — <code>--wait</code> polls until it reports <code>Registered</code>. For <strong>Baseten</strong> it reports what (if anything) must be registered; Baseten's own APIs only need an API key in Key Vault.</p>
+          <p>Registers the Azure-side prerequisites for a provider. For <strong>Fireworks</strong> this is the subscription feature <code>Microsoft.CognitiveServices/Fireworks.EnableDeploy</code> (required for <code>fireworks-foundry</code> candidates), followed by a re-registration of <code>Microsoft.CognitiveServices</code>; for <strong>Baseten</strong> the feature <code>Baseten.EnableDeploy</code> (<code>baseten-foundry</code>). Feature registration can take up to ~40 minutes — <code>--wait</code> polls until it reports <code>Registered</code>. Candidates of the family that call an external API (<code>type: external</code>) also get their API key stored in Key Vault; <code>external</code> only stores keys.</p>
 <div class="tabs" id="sh21" data-tabs data-tab-group="shell" data-tabs-label="Shell">
   <div class="tablist"></div>
   <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh provider register --provider fireworks
@@ -238,7 +240,7 @@ OpenAI.GlobalStandard.gpt-4o            450K   1,000K        0   <span class="t-
   <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 provider register -Provider fireworks
 ./umbra.ps1 provider register -Provider fireworks -Wait</code></pre></div></div>
 </div>
-<div class="table-wrap"><table><thead><tr><th scope="col">Bash</th><th scope="col">PowerShell</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>--provider &lt;type&gt;</code></th><td><code>-Provider &lt;type&gt;</code></td><td>—</td><td>Required: <code>fireworks</code> | <code>baseten</code>.</td></tr><tr><th scope="row"><code>--wait</code></th><td><code>-Wait</code></td><td><code>off</code></td><td>Poll until the registration completes (prints progress), then re-register the resource provider.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Bash</th><th scope="col">PowerShell</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>--provider &lt;type&gt;</code></th><td><code>-Provider &lt;type&gt;</code></td><td>—</td><td>Required: <code>fireworks</code> | <code>baseten</code> | <code>external</code>.</td></tr><tr><th scope="row"><code>--wait</code></th><td><code>-Wait</code></td><td><code>off</code></td><td>Poll until the registration completes (prints progress), then re-register the resource provider.</td></tr></tbody></table></div>
 <div class="terminal" role="img" aria-label="Sample provider register output: Fireworks.EnableDeploy feature registering, then registered after waiting"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh provider register --provider fireworks</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh provider register --provider fireworks --wait</span>
 <span class="t-info">INFO</span> feature Microsoft.CognitiveServices/Fireworks.EnableDeploy: NotRegistered → registering
 <span class="t-dim">… Registering (2m) … Registering (9m) … Registering (17m)</span>
@@ -257,7 +259,7 @@ OpenAI.GlobalStandard.gpt-4o            450K   1,000K        0   <span class="t-
   <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 provider models -Provider fireworks
 ./umbra.ps1 provider models -Provider baseten -Region northeurope</code></pre></div></div>
 </div>
-<div class="table-wrap"><table><thead><tr><th scope="col">Bash</th><th scope="col">PowerShell</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>--provider &lt;type&gt;</code></th><td><code>-Provider &lt;type&gt;</code></td><td>—</td><td>Required: <code>fireworks</code> | <code>baseten</code>.</td></tr><tr><th scope="row"><code>--region &lt;region&gt;</code></th><td><code>-Region &lt;region&gt;</code></td><td>—</td><td>Filter by region when the provider exposes it; otherwise reported as N/A.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Bash</th><th scope="col">PowerShell</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>--provider &lt;type&gt;</code></th><td><code>-Provider &lt;type&gt;</code></td><td>—</td><td>Required: <code>fireworks</code> | <code>baseten</code>.</td></tr><tr><th scope="row"><code>--region &lt;region&gt;</code></th><td><code>-Region &lt;region&gt;</code></td><td>—</td><td>Region of the Foundry catalog / quota (Fireworks <code>FW-*</code>, Baseten <code>B10-*</code> models on Foundry); provider APIs that do not expose regions report N/A.</td></tr></tbody></table></div>
 <div class="terminal" role="img" aria-label="Sample provider models output for Baseten: region and quota columns show N/A not exposed by provider"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh provider models --provider baseten --region northeurope</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh provider models --provider baseten --region northeurope</span>
 <span class="t-dim">MODEL                                   CONTEXT  REGION                          QUOTA</span>
 deepseek-ai/DeepSeek-V3.1                  164K  N/A (not exposed by provider)   N/A (not exposed by provider)
@@ -285,9 +287,9 @@ openai/gpt-oss-120b                        128K  N/A (not exposed by provider)  
 <div class="terminal" role="img" aria-label="Sample candidates list and test output"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh candidates list / test</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh candidates list</span>
 <span class="t-dim">ID             TYPE        MODEL                                  PRICE (in/out per 1M)  ENABLED</span>
 foundry-mini   foundry     gpt-4.1-mini                           0.40 / 1.60            yes
-fw-llama       fireworks   llama-v3p3-70b-instruct                0.90 / 0.90            yes
-bt-qwen        baseten     &lt;baseten-model-id-or-slug&gt;            <span class="t-warn">unpriced</span>               yes
-vllm-onprem    selfhosted  mistral-small                          3.20 / hour            yes
+fw-llama       external    llama-v3p3-70b-instruct                0.90 / 0.90            yes
+bt-qwen        external    &lt;baseten-model-id-or-slug&gt;            <span class="t-warn">unpriced</span>               yes
+vllm-onprem    external    mistral-small                          3.20 / hour            yes
 <span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh candidates test</span>
 <span class="t-pass">PASS</span> foundry-mini   200 · 412 ms · 9 tokens
 <span class="t-pass">PASS</span> fw-llama       200 · 388 ms · 9 tokens
@@ -295,9 +297,28 @@ vllm-onprem    selfhosted  mistral-small                          3.20 / hour   
 <span class="t-pass">PASS</span> vllm-onprem    200 · 655 ms · 9 tokens</pre></div>
         </section>
 
+        <section aria-labelledby="pricing-update">
+          <h2 id="pricing-update"><code>pricing update</code></h2>
+          <p>Looks up the <strong>official Azure pay-as-you-go token prices</strong> (Azure Retail Prices API, service <em>Foundry Models</em>, the region of each Foundry account, the currency of <code>production.pricing.currency</code>) and writes <code>input_per_1m</code>, <code>output_per_1m</code> and <code>cached_input_per_1m</code> into the configuration file for production (<code>type: foundry</code>), every <code>foundry</code> / <code>fireworks-foundry</code> / <code>baseten-foundry</code> candidate and the judge (<code>type: foundry</code>; its <code>pricing</code> block is added when missing and is informational). Comments and layout are kept. Meters are matched on the catalog model name and version and on the deployment type of the <code>sku</code> (global, data zone, regional); <code>custom-foundry</code> / <code>external</code> candidates, <code>per_hour</code> pricing and provisioned SKUs are left unchanged, and models missing from the price list are reported as WARN.</p>
+<div class="tabs" id="sh-pricing" data-tabs data-tab-group="shell" data-tabs-label="Shell">
+  <div class="tablist"></div>
+  <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh pricing update --dry-run
+./umbra.sh pricing update</code></pre></div></div>
+  <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 pricing update -DryRun
+./umbra.ps1 pricing update</code></pre></div></div>
+</div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Bash</th><th scope="col">PowerShell</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>--dry-run</code></th><td><code>-DryRun</code></td><td><code>off</code></td><td>Show official vs configured prices without writing the file.</td></tr></tbody></table></div>
+<div class="terminal" role="img" aria-label="Sample pricing update output: production already at the official price, candidate and judge updated"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh pricing update</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh pricing update</span>
+<span class="t-info">INFO</span> candidate fw-llama: type external - no official Foundry price list, pricing left unchanged
+<span class="t-pass">PASS</span> production: gpt-4o 2024-11-20 (swedencentral, global): already the official price
+<span class="t-pass">PASS</span> candidate foundry-mini: in 0.40 -&gt; 0.40, out 1.60 -&gt; 1.60, cached unset -&gt; 0.10
+<span class="t-pass">PASS</span> judge: in unset -&gt; 2.00, out unset -&gt; 8.00, cached unset -&gt; 0.50
+<span class="t-pass">PASS</span> 2 pricing block(s) updated in config/umbra.config.yaml</pre></div>
+        </section>
+
         <section aria-labelledby="deploy">
           <h2 id="deploy"><code>deploy</code></h2>
-          <p>Validates the config, runs <code>terraform init</code>, <code>plan</code> and (after confirmation) <code>apply</code> in <code>infra/terraform</code>, then runs <code>env</code>. Re-run it any time you change the config — e.g. to add a candidate or change <code>sampling_percent</code>.</p>
+          <p>Validates the config, runs <code>terraform init</code>, checks the Foundry resources of production, of the <code>foundry</code> / <code>fireworks-foundry</code> / <code>baseten-foundry</code> candidates and of the judge (resource group, account, project, deployment: existing ones are reused unchanged, missing ones are created by Terraform when <code>create: true</code>, the default — and removed by <code>destroy</code>; a missing Fireworks / Baseten model also needs <code>Fireworks.EnableDeploy</code> / <code>Baseten.EnableDeploy</code> registered), then runs <code>plan</code> and (after confirmation) <code>apply</code> in <code>infra/terraform</code>, then <code>env</code>. Re-run it any time you change the config — e.g. to add a candidate or change <code>sampling_percent</code>.</p>
 <div class="tabs" id="sh24" data-tabs data-tab-group="shell" data-tabs-label="Shell">
   <div class="tablist"></div>
   <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh deploy --plan-only
@@ -311,11 +332,14 @@ vllm-onprem    selfhosted  mistral-small                          3.20 / hour   
 <div class="terminal" role="img" aria-label="Sample deploy output: plan summary for existing APIM mode, apply complete"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh deploy</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh deploy</span>
 <span class="t-pass">PASS</span> config valid · preflight ok <span class="t-dim">(1 warn)</span>
 <span class="t-info">INFO</span> terraform init … done
+<span class="t-pass">PASS</span> resource group rg-ai-prod, account my-foundry, project my-project, deployment gpt-4o-prod exist — reused
+<span class="t-info">INFO</span> account my-foundry-cand missing — Terraform will create it in rg-ai-candidates
 <span class="t-info">INFO</span> plan: <span class="t-pass">+ 27 to add</span>, <span class="t-warn">~ 1 to change</span>, <span class="t-fail">- 0 to destroy</span>
 <span class="t-dim">  + apim named values (8), policy fragments (3), logger, UMBRA API</span>
 <span class="t-dim">  ~ apim-contoso: identity SystemAssigned (in-place)</span>
 <span class="t-dim">  + event hub umbra-requests, function app umbra-dev-disp, key vault kv-umbra-dev</span>
-<span class="t-dim">  production deployment my-foundry/gpt-4o-prod: lookup only (no change)</span>
+<span class="t-dim">  production deployment my-foundry/gpt-4o-prod: exists, lookup only (no change)</span>
+<span class="t-dim">  + fireworks-foundry fw-deepseek: account my-foundry-cand, project umbra-candidates, deployment fw-deepseek-v3 (were missing)</span>
 Apply these changes? [y/N] y
 <span class="t-pass">PASS</span> apply complete <span class="t-dim">(6m 12s)</span>
 <span class="t-pass">PASS</span> env written to .env
@@ -352,7 +376,7 @@ Apply these changes? [y/N] y
   <div class="tabpanel" data-tab="PowerShell" data-key="pwsh"><div class="code-block"><div class="code-label">PowerShell</div><pre><code>./umbra.ps1 smoke
 ./umbra.ps1 smoke -Concurrency 4 -Repeat 2 -Limit 10 -Lang dotnet</code></pre></div></div>
 </div>
-<div class="table-wrap"><table><thead><tr><th scope="col">Bash</th><th scope="col">PowerShell</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>--concurrency &lt;n&gt;</code></th><td><code>-Concurrency &lt;n&gt;</code></td><td>—</td><td>Parallel requests from the emulator.</td></tr><tr><th scope="row"><code>--repeat &lt;n&gt;</code></th><td><code>-Repeat &lt;n&gt;</code></td><td><code>1</code></td><td>Times each case is sent.</td></tr><tr><th scope="row"><code>--limit &lt;n&gt;</code></th><td><code>-Limit &lt;n&gt;</code></td><td>—</td><td>Number of dataset cases (a small number keeps the smoke test cheap).</td></tr><tr><th scope="row"><code>--lang python|dotnet</code></th><td><code>-Lang python|dotnet</code></td><td><code>python</code></td><td>Which emulator implementation to use.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Bash</th><th scope="col">PowerShell</th><th scope="col">Default</th><th scope="col">Description</th></tr></thead><tbody><tr><th scope="row"><code>--concurrency &lt;n&gt;</code></th><td><code>-Concurrency &lt;n&gt;</code></td><td>—</td><td>Parallel requests from the emulator.</td></tr><tr><th scope="row"><code>--repeat &lt;n&gt;</code></th><td><code>-Repeat &lt;n&gt;</code></td><td><code>1</code></td><td>Times each case is sent.</td></tr><tr><th scope="row"><code>--limit &lt;n&gt;</code></th><td><code>-Limit &lt;n&gt;</code></td><td>—</td><td>Number of dataset cases (a small number keeps the smoke test cheap).</td></tr><tr><th scope="row"><code>--lang python|dotnet</code></th><td><code>-Lang python|dotnet</code></td><td><code>python</code></td><td>Which emulator implementation to use.</td></tr><tr><th scope="row"><code>--token-limit-param &lt;p&gt;</code></th><td><code>-TokenLimitParam &lt;p&gt;</code></td><td><code>max_completion_tokens</code> (foundry) / <code>max_tokens</code> (external)</td><td>Token-limit field sent to production; GPT-5 / o-series deployments reject <code>max_tokens</code>.</td></tr></tbody></table></div>
 <div class="terminal" role="img" aria-label="Sample smoke output"><div class="terminal-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>bash — ./umbra.sh smoke</div><pre><span class="t-prompt">$</span> <span class="t-cmd">./umbra.sh smoke --limit 5</span>
 <span class="t-pass">PASS</span> 5/5 production calls 200 <span class="t-dim">(p50 912 ms)</span>
 <span class="t-pass">PASS</span> 5 umbra-request/v1 records on umbra-requests
@@ -401,7 +425,7 @@ vllm-onprem      70.3  71.6%  55%     695   1622  per_hour  —       —      <
 
         <section aria-labelledby="destroy">
           <h2 id="destroy"><code>destroy</code></h2>
-          <p>Runs <code>terraform destroy</code> for everything UMBRA created. Existing APIM instances, APIs and the production deployment are never deleted. <code>--purge</code> also purges soft-deleted Key Vault and Foundry resources so names can be reused.</p>
+          <p>Runs <code>terraform destroy</code> for everything UMBRA created. Existing APIM instances, APIs and pre-existing Foundry resources (production included) are never deleted; Foundry resource groups, accounts, projects and deployments that <code>deploy</code> created are. <code>--purge</code> also purges soft-deleted Key Vault and Foundry resources so names can be reused.</p>
 <div class="tabs" id="sh29" data-tabs data-tab-group="shell" data-tabs-label="Shell">
   <div class="tablist"></div>
   <div class="tabpanel" data-tab="Bash" data-key="bash"><div class="code-block"><div class="code-label">Bash</div><pre><code>./umbra.sh destroy

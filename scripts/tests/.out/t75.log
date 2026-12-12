@@ -1,0 +1,9 @@
+
+== Evaluate run r1 ==
+INFO  evaluate     download                       az storage blob download-batch --auth-mode login --account-name stumbradev01 --source captures --destination /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/captures/r1
+INFO  evaluate     evaluator                      python3 -m umbra_evaluator run --config /mnt/c/SourceCode/Umbra-kit/config/umbra.config.yaml --input /mnt/c/SourceCode/Umbra-kit/scripts/tests/.out/state/captures/r1 --out /mnt/c/SourceCode/Umbra-kit/results/r1 --run-id r1
+INFO  evaluate     publish                        az storage blob upload --auth-mode login --account-name stumbraweb01 --container-name '$web' --name runs/r1/index.html --file /mnt/c/SourceCode/Umbra-kit/results/r1/scoreboard.html --overwrite --content-type text/html
+INFO  evaluate     publish                        az storage blob upload --auth-mode login --account-name stumbraweb01 --container-name '$web' --name index.html --file /mnt/c/SourceCode/Umbra-kit/results/r1/scoreboard.html --overwrite --content-type text/html
+INFO  evaluate     dry run                        nothing was executed
+
+Summary: 0 PASS, 0 WARN, 0 FAIL, 5 INFO

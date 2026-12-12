@@ -1,0 +1,14 @@
+
+== Provider fireworks ==
+INFO  provider     candidates                     no fireworks candidate in the configuration
+PASS  provider     azure provider                 Microsoft.CognitiveServices Registered
+INFO  provider     feature Fireworks.EnableDeploy NotRegistered (only needed for fireworks-foundry candidates)
+INFO  provider     marketplace                    N/A (no Marketplace offer configured)
+
+Fireworks features (Microsoft.CognitiveServices)
+Feature                  State
+-----------------------  -------------
+Fireworks.EnableDeploy   NotRegistered
+Fireworks.PreviewModels  NotRegistered
+
+Summary: 1 PASS, 0 WARN, 0 FAIL, 3 INFO

@@ -20,7 +20,7 @@ output "secret_names" {
 }
 
 output "deployment_ids" {
-  description = "Foundry deployments created by UMBRA (candidate create: true), keyed by candidate id."
+  description = "Foundry deployments created by UMBRA (missing at deploy time, candidate create: true), keyed by candidate id."
   value       = { for id, d in azurerm_cognitive_deployment.candidate : id => d.id }
 }
 

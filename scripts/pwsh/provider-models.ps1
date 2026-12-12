@@ -1,7 +1,8 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    umbra provider models - models a provider offers; region / rate limits / quota the API does not expose are reported
+    umbra provider models - models a provider offers (and, for Fireworks / Baseten on Foundry, the region catalog and
+    quota); region / rate limits / quota the API does not expose are reported
     as "N/A (not exposed by provider)" (PowerShell twin of scripts/bash/provider-models.sh).
 .EXAMPLE
     ./umbra.ps1 provider models -Provider baseten -Region northeurope
@@ -31,17 +32,19 @@ Usage: ./umbra.ps1 provider models -Provider fireworks|baseten [-Region <region>
   fireworks   Serverless models: GET https://api.fireworks.ai/inference/v1/models; with an account id
               (-AccountId, candidates[].account_id or FIREWORKS_ACCOUNT_ID) also
               GET https://api.fireworks.ai/v1/accounts/<id>/models and /deployments.
-              Fireworks on Foundry: az cognitiveservices model list -l <region> filtered on format Fireworks /
-              name FW-* and the matching quota lines of az cognitiveservices usage list.
+              Fireworks on Foundry (fireworks-foundry): az cognitiveservices model list -l <region> filtered on
+              format Fireworks / name FW-* (version, SKUs, capacity default/max, retirement) and the matching
+              quota lines of az cognitiveservices usage list.
   baseten     Model APIs: GET https://inference.baseten.co/v1/models (Authorization: Bearer <key>) and
               dedicated models: GET https://api.baseten.co/v1/models (Authorization: Api-Key <key>).
-              Baseten does not expose serving regions: -Region is reported as N/A and models are still listed.
-All calls use az rest --skip-authorization-header; the API key comes from FIREWORKS_API_KEY / BASETEN_API_KEY or
-Key Vault and is never printed.
+              Baseten does not expose serving regions through its API: reported as N/A, models still listed.
+              Baseten on Foundry (baseten-foundry): region catalog filtered on format Baseten / name B10-* and quota.
+All calls use az rest --skip-authorization-header. The API key comes from FIREWORKS_API_KEY / BASETEN_API_KEY
+or from Key Vault (secret of the provider's first external candidate, default <provider>-api-key); never printed.
 
 Parameters (kebab-case forms such as --provider / --region / --account-id are accepted through ./umbra.ps1)
   -Provider <name>             fireworks | baseten (required)
-  -Region, -Location <r>       Region (Fireworks on Foundry catalog/quota; default umbra.location)
+  -Region, -Location <r>       Region (Foundry catalog/quota; default umbra.location)
   -AccountId <id>              Fireworks account id
   -Filter <text>               Only models containing <text>
   -Vault <name>                Key Vault holding the API key
@@ -72,6 +75,56 @@ function Add-RestError {
     }
 }
 
+function Invoke-FoundryCatalogAndQuota {
+    <# Fireworks / Baseten on Foundry: region catalog (format Fireworks|Baseten, name FW-*|B10-*) + quota lines #>
+    param([string]$Region)
+    $label = Get-UmbraProviderLabel $Provider; $fmtName = $label.ToLowerInvariant()
+    $prefix = if ($Provider -eq 'fireworks') { 'FW-' } else { 'B10-' }
+    if (-not $loggedIn) {
+        Add-UmbraResult WARN provider 'foundry catalog' "not signed in to Azure (az login) - $label on Foundry catalog and quota skipped"
+        return
+    }
+    Add-UmbraTable "$label models on Foundry in $Region" @('Model', 'Version', 'Lifecycle', 'SKU capacity (default/max)', 'Retirement')
+    $cat = Get-UmbraCatalog -Region $Region
+    if ($cat.Ok) {
+        $cnt = 0
+        foreach ($row in $cat.Rows) {
+            $fmt = Get-UmbraCell $row 0; $m = Get-UmbraCell $row 1
+            if (-not ($fmt.ToLowerInvariant() -eq $fmtName -or $m.StartsWith($prefix, [StringComparison]::Ordinal))) { continue }
+            if (-not (Test-FilterMatch $m)) { continue }
+            $sk = @(if (Get-UmbraCell $row 6) { (Get-UmbraCell $row 6).Split(',') })
+            $caps = [System.Collections.Generic.List[string]]::new()
+            for ($j = 0; $j -lt $sk.Count; $j++) {
+                $caps.Add("$($sk[$j]) $(Format-UmbraNumber (Get-UmbraListItem (Get-UmbraCell $row 7) $j))/$(Format-UmbraNumber (Get-UmbraListItem (Get-UmbraCell $row 8) $j))")
+            }
+            $dep = Get-UmbraCell $row 5
+            if ($dep.Length -gt 10) { $dep = $dep.Substring(0, 10) }
+            Add-UmbraTableRow @($m, (Get-UmbraCell $row 2), (Get-UmbraCell $row 3), [string]::Join('; ', $caps), $dep)
+            $cnt++
+        }
+        if ($cnt -gt 0) { Add-UmbraResult PASS provider 'foundry catalog' "$cnt $label model version(s) in the $Region catalog" }
+        else { Add-UmbraResult INFO provider 'foundry catalog' "no $label models in the $Region catalog" }
+    } else {
+        Add-UmbraResult WARN provider 'foundry catalog' "could not list the model catalog in ${Region}: $($cat.Error)"
+    }
+    Add-UmbraTable "$label quota on Foundry in $Region" @('Usage name', 'Used', 'Limit', 'Free', 'Unit')
+    $ul = Invoke-UmbraAz @('cognitiveservices', 'usage', 'list', '-l', $Region, '--query', '[].[name.value, currentValue, limit, unit]', '-o', 'json')
+    if ($ul.Ok) {
+        $cnt = 0
+        foreach ($row in (ConvertTo-UmbraRow $ul.Data)) {
+            $nm = Get-UmbraCell $row 0
+            $lnm = $nm.ToLowerInvariant()
+            if (-not ($lnm.Contains($fmtName) -or $lnm.Contains($prefix.ToLowerInvariant()))) { continue }
+            $u = Format-UmbraNumber (Get-UmbraCell $row 1); if (-not $u) { $u = '0' }
+            $lim = Format-UmbraNumber (Get-UmbraCell $row 2); if (-not $lim) { $lim = '0' }
+            Add-UmbraTableRow @($nm, $u, $lim, (Format-UmbraDouble ((ConvertTo-UmbraDouble $lim) - (ConvertTo-UmbraDouble $u))), (Get-UmbraCell $row 3)); $cnt++
+        }
+        Add-UmbraResult INFO provider 'foundry quota' "$cnt $label quota line(s) in $Region"
+    } else {
+        Add-UmbraResult WARN provider 'foundry quota' "could not list quota in ${Region}: $(Get-UmbraAzErrorSummary $ul)"
+    }
+}
+
 Initialize-UmbraCommand -Command 'provider models' -Config $Config -Output $Output -NoColor:$NoColor
 if (-not (Import-UmbraConfig)) { exit (Complete-UmbraCommand) }
 $regionGiven = $Region.ToLowerInvariant()
@@ -84,7 +137,7 @@ $envName = Get-UmbraProviderKeyEnv $Provider
 $secret = ''
 $n = Get-UmbraCandidateCount
 for ($i = 0; $i -lt $n; $i++) {
-    if ((Get-UmbraCandidateValue $i 'type') -eq $Provider -and -not (Test-UmbraCandidateFoundry $i)) {
+    if ((Get-UmbraCandidateProvider $i) -eq $Provider -and -not (Test-UmbraCandidateProvisioned $i)) {
         if (-not $secret) { $secret = Get-UmbraCandidateSecret $i }
         if (-not $AccountId -and $Provider -eq 'fireworks') { $AccountId = Get-UmbraCandidateValue $i 'account_id' }
     }
@@ -142,6 +195,7 @@ if ($Provider -eq 'baseten') {
             Add-UmbraResult PASS provider 'dedicated models' "$cnt model(s) from $url"
         } else { Add-RestError 'dedicated models' $url $r }
     }
+    Invoke-FoundryCatalogAndQuota -Region $Region
     exit (Complete-UmbraCommand)
 }
 
@@ -191,48 +245,5 @@ if ($key) {
     }
 }
 
-# Fireworks on Foundry: region catalog + quota -------------------------------------------------------------------------
-if (-not $loggedIn) {
-    Add-UmbraResult WARN provider 'foundry catalog' 'not signed in to Azure (az login) - Fireworks on Foundry catalog and quota skipped'
-    exit (Complete-UmbraCommand)
-}
-Add-UmbraTable "Fireworks models on Foundry in $Region" @('Model', 'Version', 'Lifecycle', 'SKU capacity (default/max)', 'Retirement')
-$cat = Get-UmbraCatalog -Region $Region
-if ($cat.Ok) {
-    $cnt = 0
-    foreach ($row in $cat.Rows) {
-        $fmt = Get-UmbraCell $row 0; $m = Get-UmbraCell $row 1
-        if (-not ($fmt.ToLowerInvariant() -eq 'fireworks' -or $m.StartsWith('FW-'))) { continue }
-        if (-not (Test-FilterMatch $m)) { continue }
-        $sk = if (Get-UmbraCell $row 6) { (Get-UmbraCell $row 6).Split(',') } else { @() }
-        $caps = [System.Collections.Generic.List[string]]::new()
-        for ($j = 0; $j -lt $sk.Count; $j++) {
-            $caps.Add("$($sk[$j]) $(Format-UmbraNumber (Get-UmbraListItem (Get-UmbraCell $row 7) $j))/$(Format-UmbraNumber (Get-UmbraListItem (Get-UmbraCell $row 8) $j))")
-        }
-        $dep = Get-UmbraCell $row 5
-        if ($dep.Length -gt 10) { $dep = $dep.Substring(0, 10) }
-        Add-UmbraTableRow @($m, (Get-UmbraCell $row 2), (Get-UmbraCell $row 3), [string]::Join('; ', $caps), $dep)
-        $cnt++
-    }
-    if ($cnt -gt 0) { Add-UmbraResult PASS provider 'foundry catalog' "$cnt Fireworks model version(s) in the $Region catalog" }
-    else { Add-UmbraResult INFO provider 'foundry catalog' "no Fireworks models in the $Region catalog" }
-} else {
-    Add-UmbraResult WARN provider 'foundry catalog' "could not list the model catalog in ${Region}: $($cat.Error)"
-}
-Add-UmbraTable "Fireworks quota on Foundry in $Region" @('Usage name', 'Used', 'Limit', 'Free', 'Unit')
-$ul = Invoke-UmbraAz @('cognitiveservices', 'usage', 'list', '-l', $Region, '--query', '[].[name.value, currentValue, limit, unit]', '-o', 'json')
-if ($ul.Ok) {
-    $cnt = 0
-    foreach ($row in (ConvertTo-UmbraRow $ul.Data)) {
-        $nm = Get-UmbraCell $row 0
-        $lnm = $nm.ToLowerInvariant()
-        if (-not ($lnm.Contains('fireworks') -or $lnm.Contains('fw-'))) { continue }
-        $u = Format-UmbraNumber (Get-UmbraCell $row 1); if (-not $u) { $u = '0' }
-        $lim = Format-UmbraNumber (Get-UmbraCell $row 2); if (-not $lim) { $lim = '0' }
-        Add-UmbraTableRow @($nm, $u, $lim, (Format-UmbraDouble ((ConvertTo-UmbraDouble $lim) - (ConvertTo-UmbraDouble $u))), (Get-UmbraCell $row 3)); $cnt++
-    }
-    Add-UmbraResult INFO provider 'foundry quota' "$cnt Fireworks quota line(s) in $Region"
-} else {
-    Add-UmbraResult WARN provider 'foundry quota' "could not list quota in ${Region}: $(Get-UmbraAzErrorSummary $ul)"
-}
+Invoke-FoundryCatalogAndQuota -Region $Region
 exit (Complete-UmbraCommand)

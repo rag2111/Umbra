@@ -1,8 +1,9 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    umbra check quota - quota per usage pool and model catalog of a region, with the capacity requested by
-    candidates with create: true summed per pool (PowerShell twin of scripts/bash/check-quota.sh).
+    umbra check quota - quota per usage pool and model catalog of a region, with the capacity of the deployments
+    deploy would create (production, candidates and judge with create: true) summed per pool (PowerShell twin of
+    scripts/bash/check-quota.sh).
 .EXAMPLE
     ./umbra.ps1 check quota -Region swedencentral -Filter gpt-4.1
 #>
@@ -25,8 +26,10 @@ Usage: ./umbra.ps1 check quota [-Region <region>] [-Filter <text>] [-Brief] [-Co
 
 Lists the quota of a region (az cognitiveservices usage list: usage name, current value, limit, unit) and its
 model catalog (az cognitiveservices model list: name, version, format, SKUs, capacity default/max, retirement),
-then sums the capacity requested by candidates with create: true on accounts in that region per usage pool
-(e.g. OpenAI.GlobalStandard.gpt-4.1-mini) and compares it with the free quota (limit - current).
+then sums the capacity of the missing deployments deploy would create (production, foundry / fireworks-foundry /
+baseten-foundry candidates and the judge, with create: true) on accounts in that region - existing, or created in
+their location - per usage pool (e.g. OpenAI.GlobalStandard.gpt-4.1-mini) and compares it with the free quota
+(limit - current). Deployments that already exist are not counted.
 
 Parameters (kebab-case forms such as --region / --location are accepted through ./umbra.ps1)
   -Region, -Location, -l <r>   Azure region (default umbra.location)
@@ -82,23 +85,20 @@ foreach ($row in $usageRows) {
 
 # requested capacity per pool --------------------------------------------------------------------------------------
 $req = [ordered]@{}
-$n = Get-UmbraCandidateCount
-for ($i = 0; $i -lt $n; $i++) {
-    if (-not (Test-UmbraCandidateFoundry $i)) { continue }
-    if ((Get-UmbraConfigBool "candidates.$i.create" 'false') -ne 'true') { continue }
-    $id = Get-UmbraCandidateValue $i 'id'; $acct = Get-UmbraCandidateAccount $i; $arg = Get-UmbraCandidateResourceGroup $i
+foreach ($t in (Get-UmbraFoundryTarget)) {
+    if ($t.Create -ne 'true') { continue }
+    $id = if ($t.Role.StartsWith('candidate ')) { $t.Role.Substring(10) } else { $t.Role }
+    $acct = $t.Account; $arg = $t.ResourceGroup
+    if (-not $acct -or -not $arg) { continue }
     $loc = Get-UmbraAccountLocation -Name $acct -ResourceGroup $arg
-    if (-not $loc) { Add-UmbraResult WARN quota $id "account $acct ($arg) not found - cannot determine its region"; continue }
+    if (-not $loc) { $loc = $t.Location }  # account not created yet: the region deploy creates it in
     if ($loc.ToLowerInvariant() -ne $Region) { continue }
-    $dep = Get-UmbraCandidateValue $i 'deployment_name'
-    if ((Get-DeployedName $acct $arg) -contains $dep) {
+    $dep = $t.Deployment
+    if ((Get-DeployedName $acct $arg) -ccontains $dep) {
         Add-UmbraResult INFO quota $id "deployment $dep already exists on $acct - its capacity is already counted in current usage"
         continue
     }
-    $fmt = Get-UmbraCandidateValue $i 'model_format'
-    if (-not $fmt -and (Get-UmbraCandidateValue $i 'type') -eq 'fireworks') { $fmt = 'Fireworks' }
-    $cat = Test-UmbraCatalogModel -Area quota -Label $id -Region $Region -Model (Get-UmbraCandidateValue $i 'model_name' (Get-UmbraCandidateValue $i 'model')) `
-        -Format $fmt -Version (Get-UmbraCandidateValue $i 'model_version') -Sku (Get-UmbraCandidateValue $i 'sku') -Capacity (Get-UmbraCandidateValue $i 'capacity') -Quiet:$Brief
+    $cat = Test-UmbraCatalogModel -Area quota -Label $id -Region $Region -Model $t.Model -Format $t.Format -Version $t.Version -Sku $t.Sku -Capacity $t.Capacity -Quiet:$Brief
     if (-not $cat.Pool) {
         if ($Brief) { Add-UmbraResult WARN quota $id "model not resolvable in the $Region catalog - see check foundry" }
         continue
@@ -165,7 +165,7 @@ $cat = Get-UmbraCatalog -Region $Region
 if ($cat.Ok) {
     foreach ($row in $cat.Rows) {
         if (-not (Test-FilterMatch "$(Get-UmbraCell $row 1) $(Get-UmbraCell $row 0)")) { continue }
-        $sk = if (Get-UmbraCell $row 6) { (Get-UmbraCell $row 6).Split(',') } else { @() }
+        $sk = @(if (Get-UmbraCell $row 6) { (Get-UmbraCell $row 6).Split(',') })
         $caps = [System.Collections.Generic.List[string]]::new()
         for ($j = 0; $j -lt $sk.Count; $j++) {
             $caps.Add("$($sk[$j]) $(Format-UmbraNumber (Get-UmbraListItem (Get-UmbraCell $row 7) $j))/$(Format-UmbraNumber (Get-UmbraListItem (Get-UmbraCell $row 8) $j))")

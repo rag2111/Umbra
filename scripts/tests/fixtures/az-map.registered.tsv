@@ -1,0 +1,3 @@
+# Scenario: Fireworks / Baseten on Foundry enabled on the subscription (AZ_STUB_SCENARIO=registered)
+feature show --namespace Microsoft.CognitiveServices --name Fireworks.EnableDeploy * | =Registered | scalar
+feature show --namespace Microsoft.CognitiveServices --name Baseten.EnableDeploy * | =Registered | scalar
