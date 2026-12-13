@@ -95,6 +95,7 @@ smoke
 evaluate
 demo
 destroy
+clean traces
 config validate
 policy render
 pricing update
@@ -345,6 +346,23 @@ has "download-batch planned" "az storage blob download-batch --auth-mode login -
 has "evaluator planned" "-m umbra_evaluator run --config"
 has "publish to the scoreboard account" "--account-name stumbraweb01 --container-name '\$web'"
 t "evaluate --input missing -> exit 2" 2 bash "$UMBRA" evaluate --input "$OUT/none.jsonl" --lang python
+t "clean traces --dry-run" 0 bash "$UMBRA" clean traces --dry-run --local
+has "blob list planned" "az storage blob list --auth-mode login --account-name stumbradev01 --container-name captures --prefix captures/"
+has "delete-batch planned" "az storage blob delete-batch --auth-mode login --account-name stumbradev01 --source captures --pattern 'captures/*'"
+if grep -q "storage blob delete-batch" "$AZ_STUB_LOG"; then bad "clean traces --dry-run calls nothing"; else ok "clean traces --dry-run calls nothing"; fi
+t "clean traces without --yes off a terminal -> exit 1" 1 bash -c 'bash "$1" clean traces < /dev/null' _ "$UMBRA"
+hasre "not confirmed" "^FAIL +clean +confirm +not running in a terminal"
+if grep -q "storage blob delete-batch" "$AZ_STUB_LOG"; then bad "nothing deleted without --yes"; else ok "nothing deleted without --yes"; fi
+mkdir -p "$OUT/state/captures/old" && printf '{}\n' > "$OUT/state/captures/old/captures.jsonl"
+t "clean traces --yes --local" 0 bash "$UMBRA" clean traces --yes --local
+hasre "capture blobs deleted" "^PASS +clean +delete +3 capture blob\(s\) deleted from stumbradev01/captures/captures/\*"
+hasre "local captures removed" "^PASS +clean +local captures +removed [0-9]+ file\(s\)"
+if [[ -d "$OUT/state/captures" ]]; then bad "local captures directory removed"; else ok "local captures directory removed"; fi
+if grep -q "storage blob delete-batch .*--pattern captures/\*" "$AZ_STUB_LOG"; then ok "delete-batch called with the prefix pattern"; else bad "delete-batch called with the prefix pattern"; fi
+t "clean traces, nothing under the prefix" 0 bash "$UMBRA" clean traces --yes --prefix captures/empty/
+has "nothing to delete" "nothing to delete"
+hasnot "no delete when empty" "deleted from"
+t "clean traces --prefix with a glob -> exit 2" 2 bash "$UMBRA" clean traces --prefix 'captures/*'
 python3() {
   local out="" prev="" a
   for a in "$@"; do [[ "$prev" == "--out" ]] && out=$a; prev=$a; done

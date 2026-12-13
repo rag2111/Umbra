@@ -15,6 +15,9 @@ rest --method post --url https://management.azure.com/subscriptions/*/checkNameA
 rest --method post --url https://management.azure.com/*/listSecrets?api-version=* | =apim-test-key-0123456789 | scalar
 storage blob download-batch * | = | raw
 storage blob upload * | = | raw
+storage blob list *--prefix captures/empty/ * | =0 | scalar
+storage blob list * | =3 | scalar
+storage blob delete-batch * | = | raw
 apim api list --service-name apim-contoso -g rg-integration * | apim-apis | rows
 rest --method get --url https://management.azure.com/*/apim-contoso/backends?api-version=* | apim-backends | rows
 rest --method get --url https://management.azure.com/*/apim-contoso/loggers?api-version=* | apim-loggers | rows

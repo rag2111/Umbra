@@ -34,6 +34,7 @@ Lifecycle
   env                            Write .umbra/env and .umbra/env.ps1 from Terraform outputs
   smoke                          Replay the dataset through the deployed APIM (emulator)
   evaluate                       Download captures and run the evaluator (scoreboard)
+  clean traces                   Delete the captured traffic (capture blobs) to start a clean analysis
   demo --dry-run                 Emulator dry-run + evaluator with mock judge, no Azure at all
   policy render                  Render the APIM policy XML to paste into an existing APIM
   destroy                        terraform destroy (UMBRA-created resources only)
@@ -115,6 +116,12 @@ case "$cmd" in
     case "$sub" in
       render) run policy-render.sh "$@" ;;
       *) sub_usage policy "render" ;;
+    esac ;;
+  clean)
+    sub=${1:-}; [[ $# -gt 0 ]] && shift
+    case "$sub" in
+      traces) run clean-traces.sh "$@" ;;
+      *) sub_usage clean "traces" ;;
     esac ;;
   deploy|env|smoke|evaluate|demo|destroy) run "$cmd.sh" "$@" ;;
   *)

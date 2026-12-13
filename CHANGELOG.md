@@ -4,6 +4,9 @@ All notable changes to UMBRA are documented here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+- `clean traces` command (Bash and PowerShell): deletes the capture blobs (optionally only under a `--prefix`) and, with `--local`, the downloaded copies in `.umbra/captures/`, so a new analysis starts from a clean set of captures.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

@@ -30,7 +30,8 @@ aliases or multi-line scalars). Keys are flattened identically in both parsers, 
   [check foundry](#check-foundry) · [check quota](#check-quota) · [check provider](#check-provider) ·
   [provider register](#provider-register) · [provider models](#provider-models) · [candidates](#candidates) ·
   [pricing update](#pricing-update) ·
-  [deploy](#deploy) · [env](#env) · [smoke](#smoke) · [evaluate](#evaluate) · [demo](#demo) · [destroy](#destroy) ·
+  [deploy](#deploy) · [env](#env) · [smoke](#smoke) · [evaluate](#evaluate) · [clean traces](#clean-traces) ·
+  [demo](#demo) · [destroy](#destroy) ·
   [config validate](#config-validate) · [policy render](#policy-render) · version / help
 - [Configuration keys used by the scripts](#configuration-keys-used-by-the-scripts)
 - [Files written](#files-written)
@@ -484,6 +485,26 @@ for the candidates) and to `max_tokens` for `external`.
 
 `--dry-run` prints the commands without running anything.
 
+### clean traces
+
+```text
+./umbra.sh clean traces [--prefix <prefix>] [--local] [--yes] [--dry-run]
+```
+
+Deletes the captures (traces) the Shadow Dispatcher wrote, so the next `evaluate` starts from a clean set:
+
+1. Counts the blobs: `az storage blob list --auth-mode login --account-name $UMBRA_RESULTS_ACCOUNT --container-name
+   $UMBRA_RESULTS_CONTAINER --prefix <prefix> --num-results '*' --query 'length(@)' -o tsv` (prefix `captures/` by
+   default; `--prefix captures/2026/12/` limits it to a month). Nothing to delete → exit 0.
+2. Asks you to type the environment name (unless `--yes`; required when not running in a terminal).
+3. `az storage blob delete-batch --auth-mode login --account-name $UMBRA_RESULTS_ACCOUNT --source
+   $UMBRA_RESULTS_CONTAINER --pattern '<prefix>*'`
+4. `--local`: also removes the downloaded copies in `.umbra/captures/`.
+
+Only `capture.results_store: blob` is supported. Stop the traffic and let the dispatcher drain Event Hubs first:
+queued events are written again after the clean. Application Insights telemetry and `results/<run-id>` reports are
+never deleted. `--dry-run` prints the commands without calling Azure.
+
 ### demo
 
 ```text
@@ -579,7 +600,7 @@ retirement checks).
 | the configuration file | candidates add / remove, pricing update | text edits, comments preserved (written atomically) |
 | `.umbra/env`, `.umbra/env.ps1` | env | contain the APIM key, mode 600 |
 | `.umbra/policies/<mode>/*.xml` | policy render | default output directory |
-| `.umbra/captures/<run-id>/` | evaluate, demo | downloaded / simulated captures |
+| `.umbra/captures/<run-id>/` | evaluate, demo | downloaded / simulated captures (removed by `clean traces --local`) |
 | `.umbra/tmp/` | every command | short-lived files (stderr capture, request bodies, headers / secret files), mode 600, deleted on exit — never `/tmp` |
 
 ## Tests

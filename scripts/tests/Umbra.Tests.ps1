@@ -65,7 +65,7 @@ Describe 'help and dispatch' {
         @{ Cmd = 'preflight' }, @{ Cmd = 'check permissions' }, @{ Cmd = 'check apim' }, @{ Cmd = 'check foundry' },
         @{ Cmd = 'check quota' }, @{ Cmd = 'check provider' }, @{ Cmd = 'provider register' }, @{ Cmd = 'provider models' },
         @{ Cmd = 'candidates list' }, @{ Cmd = 'deploy' }, @{ Cmd = 'env' }, @{ Cmd = 'smoke' }, @{ Cmd = 'evaluate' },
-        @{ Cmd = 'demo' }, @{ Cmd = 'destroy' }, @{ Cmd = 'config validate' }, @{ Cmd = 'policy render' },
+        @{ Cmd = 'demo' }, @{ Cmd = 'destroy' }, @{ Cmd = 'clean traces' }, @{ Cmd = 'config validate' }, @{ Cmd = 'policy render' },
         @{ Cmd = 'pricing update' }
     ) {
         $r = Invoke-Umbra (@($Cmd.Split(' ')) + '--help')
@@ -338,6 +338,31 @@ Describe 'env / evaluate / deploy' {
         $r.Code | Should -Be 0
         $r.Text | Should -Match 'download-batch --auth-mode login'
         $r.Text | Should -Match '--account-name stumbraweb01 --container-name ''\$web'''
+    }
+    It 'clean traces --dry-run prints the commands and calls nothing' {
+        $r = Invoke-Umbra @('clean', 'traces', '--dry-run', '--local')
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match 'az storage blob list --auth-mode login --account-name stumbradev01 --container-name captures --prefix captures/'
+        $r.Text | Should -Match "delete-batch --auth-mode login --account-name stumbradev01 --source captures --pattern 'captures/\*'"
+        Get-Content -LiteralPath $env:AZ_STUB_LOG -Raw | Should -Not -Match 'storage blob delete-batch'
+    }
+    It 'clean traces --yes deletes the capture blobs and the local copies' {
+        $dir = Join-Path $env:UMBRA_STATE_DIR 'captures/old'
+        $null = New-Item -ItemType Directory -Path $dir -Force
+        Set-Content -LiteralPath (Join-Path $dir 'captures.jsonl') -Value '{}'
+        $r = Invoke-Umbra @('clean', 'traces', '--yes', '--local')
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match '(?m)^PASS +clean +delete +3 capture blob\(s\) deleted from stumbradev01/captures/captures/\*'
+        $r.Text | Should -Match '(?m)^PASS +clean +local captures +removed \d+ file\(s\)'
+        Join-Path $env:UMBRA_STATE_DIR 'captures' | Should -Not -Exist
+        Get-Content -LiteralPath $env:AZ_STUB_LOG -Raw | Should -Match 'storage blob delete-batch .*--pattern captures/\*'
+    }
+    It 'clean traces skips the delete when nothing matches and rejects glob prefixes' {
+        $r = Invoke-Umbra @('clean', 'traces', '--yes', '--prefix', 'captures/empty/')
+        $r.Code | Should -Be 0
+        $r.Text | Should -Match 'nothing to delete'
+        $r.Text | Should -Not -Match 'deleted from'
+        (Invoke-Umbra @('clean', 'traces', '--prefix', 'captures/*')).Code | Should -Be 2
     }
     # python3 must really run (the Windows Store alias python3.exe is on PATH but only prints an install hint)
     It 'demo --dry-run runs the real Python emulator and evaluator' -Skip:(-not (Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue) -or
