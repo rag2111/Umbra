@@ -42,12 +42,33 @@
       nav.classList.toggle("is-open", open);
       document.body.style.overflow = open ? "hidden" : "";
     }
+    var container = header && header.querySelector(".container");
+    var narrowQuery = window.matchMedia ? window.matchMedia("(max-width: 1240px)") : null;
+    function isCompact() { return getComputedStyle(toggle).display !== "none"; }
+    // Measure the inline menu and fall back to the hamburger whenever its links overflow the header.
+    function updateCompact() {
+      if (!container) { return; }
+      header.classList.remove("nav-compact");
+      if (!(narrowQuery && narrowQuery.matches)) {
+        header.classList.toggle("nav-compact", container.scrollWidth > container.clientWidth);
+      }
+      if (!isCompact() && toggle.getAttribute("aria-expanded") === "true") { setOpen(false); }
+    }
+    var pending = false;
+    function scheduleUpdate() {
+      if (pending) { return; }
+      pending = true;
+      window.requestAnimationFrame(function () { pending = false; updateCompact(); });
+    }
     toggle.addEventListener("click", function () { setOpen(toggle.getAttribute("aria-expanded") !== "true"); });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") { setOpen(false); toggle.focus(); }
     });
     nav.addEventListener("click", function (e) { if (e.target.closest("a")) { setOpen(false); } });
-    window.addEventListener("resize", function () { if (window.innerWidth > 1240) { setOpen(false); } });
+    window.addEventListener("resize", scheduleUpdate);
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(scheduleUpdate); }
+    window.addEventListener("load", scheduleUpdate);
+    updateCompact();
   }
 
   /* ------------------------------------------------------------------ tabs (WAI-ARIA tabs pattern) */

@@ -118,11 +118,16 @@ abbr[title] { text-decoration: underline dotted; cursor: help; }
 .site-header {
   position: sticky; top: 0; z-index: 100;
   height: var(--header-h);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+/* Backdrop lives on a pseudo-element: backdrop-filter on the header itself would become the containing block
+   for the fixed mobile menu panel and clip it to the header height. */
+.site-header::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: rgba(8, 8, 11, 0.78);
   backdrop-filter: saturate(160%) blur(14px);
   -webkit-backdrop-filter: saturate(160%) blur(14px);
-  border-bottom: 1px solid transparent;
-  transition: border-color 0.25s, box-shadow 0.25s;
 }
 .site-header.is-scrolled { border-bottom-color: var(--umbra-border); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); }
 .site-header .container { max-width: 1400px; height: 100%; display: flex; align-items: center; gap: 1rem; }
@@ -167,7 +172,21 @@ abbr[title] { text-decoration: underline dotted; cursor: help; }
   .site-nav a { font-size: 1.05rem; padding: 0.8rem 1rem; border-radius: var(--radius-s); }
   .nav-github { margin: 1rem 0 0; }
 }
-.no-js .site-nav { position: static; display: flex; background: none; padding: 0; }
+/* Same collapsed menu at any width when umbra.js detects the links don't fit (wider fonts, zoom, larger text). */
+.site-header.nav-compact .nav-toggle { display: inline-flex; }
+.site-header.nav-compact .site-nav {
+  position: fixed; top: var(--header-h); left: 0; right: 0; bottom: 0;
+  background: rgba(8, 8, 11, 0.97); padding: 1rem 1.4rem 2rem; overflow-y: auto;
+  display: none; flex-direction: column; align-items: stretch;
+}
+.site-header.nav-compact .site-nav.is-open { display: flex; }
+.site-header.nav-compact .site-nav ul { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+.site-header.nav-compact .site-nav a { font-size: 1.05rem; padding: 0.8rem 1rem; border-radius: var(--radius-s); }
+.site-header.nav-compact .nav-github { margin: 1rem 0 0; }
+.no-js .site-header { height: auto; min-height: var(--header-h); }
+.no-js .site-header .container { flex-wrap: wrap; padding-top: 0.6rem; padding-bottom: 0.6rem; }
+.no-js .site-nav { position: static; display: flex; flex-wrap: wrap; background: none; padding: 0; }
+.no-js .site-nav ul { flex-direction: row; flex-wrap: wrap; }
 .no-js .nav-toggle { display: none; }
 
 /* ------------------------------------------------------------------ buttons, badges, chips */
