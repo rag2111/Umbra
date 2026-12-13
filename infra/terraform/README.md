@@ -1,6 +1,6 @@
 # UMBRA – Terraform deployment
 
-Deploys everything UMBRA needs to shadow-test open-weight models on your real AI traffic, driven by the **one**
+Deploys everything UMBRA needs to shadow-test any models on your real AI traffic, driven by the **one**
 configuration file `config/umbra.config.yaml` (Terraform reads it with `yamldecode`; there are no other settings).
 
 ```

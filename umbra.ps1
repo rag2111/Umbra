@@ -21,7 +21,7 @@ $scriptsDir = Join-Path $PSScriptRoot 'scripts/pwsh'
 $env:UMBRA_ROOT = if ($env:UMBRA_ROOT) { $env:UMBRA_ROOT } else { $PSScriptRoot }
 
 $usageText = @'
-UMBRA - shadow-test open-weight models on your real AI traffic (operator CLI)
+UMBRA - shadow-test any models on your real AI traffic (operator CLI)
 
 Usage: ./umbra.ps1 <command> [subcommand] [flags]
 

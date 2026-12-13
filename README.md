@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h3 align="center">Shadow-Test Open-Weight Models on Your Real AI Traffic</h3>
+<h3 align="center">Shadow-Test Any Models on Your Real AI Traffic</h3>
 
 <p align="center">
   <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/badge/CI-GitHub_Actions-4B48FC?style=flat-square"></a>
@@ -28,6 +28,12 @@ cost per 1k requests, projected monthly cost, savings and a clear recommendation
 
 📖 **Documentation:** GitHub Pages site in [`docs/`](docs/index.html) · 🧭 [Architecture](docs/architecture.html) ·
 📊 [Sample scoreboard](docs/sample-scoreboard.html)
+
+### ▶ Watch the 2-minute overview
+
+<a href="video/out/umbra-explainer.mp4"><img src="video/out/poster.png" alt="UMBRA explainer video — watch the 2-minute overview" width="720"></a>
+
+[Watch the 2-minute overview (MP4)](video/out/umbra-explainer.mp4) · [Captions (SRT)](video/out/umbra-explainer.srt)
 
 ## Quick start
 

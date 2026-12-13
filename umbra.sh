@@ -10,7 +10,7 @@ UMBRA_VERSION="1.0.0"
 
 usage() {
   cat <<'EOF'
-UMBRA - shadow-test open-weight models on your real AI traffic (operator CLI)
+UMBRA - shadow-test any models on your real AI traffic (operator CLI)
 
 Usage: ./umbra.sh <command> [subcommand] [flags]
 

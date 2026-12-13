@@ -1,5 +1,5 @@
 # =====================================================================================================================
-#  UMBRA - Shadow-Test Open-Weight Models on Your Real AI Traffic
+#  UMBRA - Shadow-Test Any Models on Your Real AI Traffic
 #
 #  Client -> APIM "UMBRA API" -> production Foundry deployment -> client                   (unchanged answer path)
 #                 |  inbound  : umbra-shadow-capture (sampling, provider-neutral body)
